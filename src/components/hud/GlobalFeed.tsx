@@ -15,6 +15,29 @@ type Props = {
   predictionDegraded: boolean;
 };
 
+function formatPredictionVolume(prediction: PredictionMarket) {
+  if (prediction.volumeUnit === "CONTRACTS") {
+    return `${prediction.volume.toLocaleString("en-US", { maximumFractionDigits: 0 })} CT`;
+  }
+  if (prediction.volumeUnit === "MANA") {
+    return `${prediction.volume.toLocaleString("en-US", { maximumFractionDigits: 0 })} MANA`;
+  }
+  if (prediction.volumeUnit === "UNAVAILABLE") return "VOL OFFLINE";
+  if (prediction.volume >= 1_000_000) {
+    return `$${(prediction.volume / 1_000_000).toFixed(2)}M`;
+  }
+  if (prediction.volume >= 1_000) {
+    return `$${(prediction.volume / 1_000).toFixed(1)}K`;
+  }
+  return `$${prediction.volume.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+}
+
+const predictionCategoryTone: Record<PredictionMarket["category"], string> = {
+  GEOPOLITICS: "border-amber-400/25 bg-amber-400/[0.06] text-amber-300",
+  MACRO: "border-sky-400/25 bg-sky-400/[0.06] text-sky-300",
+  MARKETS: "border-violet-400/25 bg-violet-400/[0.06] text-violet-300",
+};
+
 export default function GlobalFeed({
   items,
   selectedId,
@@ -88,16 +111,16 @@ export default function GlobalFeed({
           <button
             key={tab}
             onClick={() => setView(tab)}
-            className={`border-b px-2.5 pb-2 font-mono text-[8px] tracking-[0.12em] ${
+            className={`whitespace-nowrap border-b px-1.5 pb-2 font-mono text-[8px] tracking-[0.08em] ${
               view === tab
                 ? "border-sky-400 text-sky-300"
                 : "border-transparent text-slate-600 hover:text-slate-300"
             }`}
           >
-            {tab === "signals" ? "SIGNALS" : "PREDICTIONS"}
+            {tab === "signals" ? "SIGNALS" : "PREDICTION MARKETS"}
           </button>
         ))}
-        <span className="ml-auto self-center font-mono text-[7px] text-slate-600">
+        <span className="ml-auto min-w-0 max-w-[90px] truncate self-center font-mono text-[7px] text-slate-600">
           {activeSource}
         </span>
       </div>
@@ -156,32 +179,47 @@ export default function GlobalFeed({
                 href={prediction.url}
                 target="_blank"
                 rel="noreferrer"
-                className="block border-b border-slate-800/60 px-2.5 py-2 hover:bg-white/[0.025]"
+                className="block border-b border-slate-800/60 px-2.5 py-2.5 transition hover:bg-white/[0.025]"
               >
-                <p className="text-[11px] leading-[1.55] text-slate-200">
-                  {prediction.question}
-                </p>
-                <div className="mt-2 flex items-center justify-between font-mono text-[8px]">
-                  <span className="text-emerald-300">
-                    {prediction.yes === null
-                      ? "YES —"
-                      : `YES ${(prediction.yes * 100).toFixed(0)}%`}
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className={`border px-1.5 py-0.5 font-mono text-[7px] tracking-[0.1em] ${predictionCategoryTone[prediction.category]}`}>
+                    {prediction.category}
                   </span>
-                  <span className="text-rose-300">
-                    {prediction.no === null
-                      ? "NO —"
-                      : `NO ${(prediction.no * 100).toFixed(0)}%`}
-                  </span>
-                  <span className="text-slate-500">
-                    {prediction.volumeUnit === "MANA"
-                      ? `VOL ${prediction.volume.toLocaleString("en-US", { maximumFractionDigits: 0 })} MANA`
-                      : prediction.volumeUnit === "CONTRACTS"
-                        ? `VOL ${prediction.volume.toLocaleString("en-US", { maximumFractionDigits: 0 })} CT`
-                        : prediction.volumeUnit === "UNAVAILABLE"
-                          ? "LIVE QUOTE OFFLINE"
-                          : `VOL $${(prediction.volume / 1_000_000).toFixed(2)}M`}
+                  <span className="font-mono text-[7px] tabular-nums text-slate-500">
+                    {prediction.volumeUnit === "CONTRACTS" ? "KALSHI" : "LIVE MARKET"}
                   </span>
                 </div>
+                <p className="text-[11px] font-medium leading-[1.5] text-slate-200">
+                  {prediction.question}
+                </p>
+                {prediction.yes !== null && prediction.no !== null ? (
+                  <>
+                    <div className="mt-2 flex h-1 overflow-hidden bg-slate-800">
+                      <span
+                        className="bg-emerald-400"
+                        style={{ width: `${Math.max(0, Math.min(100, prediction.yes * 100))}%` }}
+                      />
+                      <span
+                        className="bg-rose-400/80"
+                        style={{ width: `${Math.max(0, Math.min(100, prediction.no * 100))}%` }}
+                      />
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between font-mono text-[8px] tabular-nums">
+                      <span className="text-emerald-300">YES {(prediction.yes * 100).toFixed(0)}%</span>
+                      <span className="text-rose-300">NO {(prediction.no * 100).toFixed(0)}%</span>
+                      <span className="text-slate-400">
+                        {prediction.volumeUnit === "USD" || !prediction.volumeUnit
+                          ? `$VOL ${formatPredictionVolume(prediction)}`
+                          : `VOL ${formatPredictionVolume(prediction)}`}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="mt-2 flex items-center justify-between font-mono text-[8px] text-slate-500">
+                    <span>LIVE PROBABILITY OFFLINE</span>
+                    <span>{formatPredictionVolume(prediction)}</span>
+                  </div>
+                )}
               </a>
             ))}
         {view === "signals" && items.length === 0 && (
@@ -194,7 +232,7 @@ export default function GlobalFeed({
         {view === "predictions" && predictions.length === 0 && (
           <div className="px-3 py-6 text-center font-mono text-[9px] text-slate-500">
             {predictionDegraded
-              ? "PREDICTION PROVIDERS UNAVAILABLE"
+              ? "PREDICTION MARKETS UNAVAILABLE"
               : "NO ACTIVE MATCHING MARKETS"}
           </div>
         )}

@@ -28,6 +28,14 @@ type GammaEvent = {
   markets?: GammaMarket[];
 };
 
+type KalshiEvent = {
+  event_ticker?: string;
+  title?: string;
+  sub_title?: string;
+  category?: string;
+  markets?: KalshiMarket[];
+};
+
 type KalshiMarket = {
   ticker?: string;
   title?: string;
@@ -47,6 +55,30 @@ type KalshiMarket = {
 
 const topicPattern =
   /geopolit|election|president|tariff|trade|sanction|war|ceasefire|oil|energy|fed(?:eral)?|interest rate|inflation|iran|ukraine|china|israel|gaza|nato|strait|hormuz|maritime|shipping|recession|crude|rate cut|rate hike/i;
+const sportsPattern =
+  /\b(sport|sports|nfl|nba|mlb|nhl|soccer|football|baseball|basketball|hockey|tennis|golf|ufc|mma|formula ?1|f1|nascar|cricket|rugby|olympic|world cup|super bowl|premier league|champions league)\b/i;
+
+function classifyPrediction(question: string): PredictionMarket["category"] {
+  if (
+    /war|geopolit|president|election|tariff|sanction|ceasefire|iran|ukraine|china|israel|gaza|nato|strait|hormuz|military|diplomac/i.test(
+      question,
+    )
+  ) {
+    return "GEOPOLITICS";
+  }
+  if (
+    /fed|federal reserve|interest rate|inflation|recession|gdp|unemployment|jobs report|central bank|rate cut|rate hike|treasury yield/i.test(
+      question,
+    )
+  ) {
+    return "MACRO";
+  }
+  return "MARKETS";
+}
+
+function cleanQuestion(value: string) {
+  return value.replace(/\s+/g, " ").trim();
+}
 
 function parseArray(value: string | string[] | undefined): string[] {
   if (Array.isArray(value)) return value;
@@ -63,7 +95,9 @@ function toPrediction(
   event: GammaEvent,
   market: GammaMarket,
 ): PredictionMarket | null {
-  if (!market.question) return null;
+  const question = cleanQuestion(market.question ?? "");
+  const eventTitle = cleanQuestion(event.title ?? "");
+  if (!question || sportsPattern.test(`${eventTitle} ${question}`)) return null;
   const outcomes = parseArray(market.outcomes);
   const prices = parseArray(market.outcomePrices).map(Number);
   const yesIndex = outcomes.findIndex((outcome) => outcome.toLowerCase() === "yes");
@@ -72,11 +106,13 @@ function toPrediction(
   const no = prices[noIndex >= 0 ? noIndex : 1];
   if (!Number.isFinite(yes) || !Number.isFinite(no)) return null;
   return {
-    id: market.id ?? `${event.id ?? "event"}-${market.question}`,
-    question: market.question,
+    id: market.id ?? `${event.id ?? "event"}-${question}`,
+    question,
+    category: classifyPrediction(`${eventTitle} ${question}`),
     yes: Math.max(0, Math.min(1, yes)),
     no: Math.max(0, Math.min(1, no)),
     volume: Number(market.volume24hr ?? market.volume ?? 0) || 0,
+    volumeUnit: "USD",
     url: `https://polymarket.com/event/${event.slug ?? event.eventSlug ?? market.eventSlug ?? market.event_slug ?? market.slug ?? event.id ?? market.id ?? ""}`,
     endDate: market.endDate,
   };
@@ -100,10 +136,13 @@ function priceProbability(
 }
 
 function toKalshiPrediction(market: KalshiMarket): PredictionMarket | null {
-  const question = [market.title, market.subtitle].filter(Boolean).join(" — ");
+  const question = cleanQuestion(
+    [market.title, market.subtitle].filter(Boolean).join(" — "),
+  );
   if (
     !market.ticker ||
     !question ||
+    sportsPattern.test(question) ||
     (market.status && !["active", "open"].includes(market.status.toLowerCase())) ||
     !topicPattern.test(question)
   ) {
@@ -126,6 +165,7 @@ function toKalshiPrediction(market: KalshiMarket): PredictionMarket | null {
   return {
     id: `kalshi-${market.ticker}`,
     question,
+    category: classifyPrediction(question),
     yes,
     no: 1 - yes,
     volume,
@@ -144,6 +184,7 @@ const curatedEventWatchlist: PredictionMarket[] = [
 ].map((question, index) => ({
   id: `watch-event-${index + 1}`,
   question,
+  category: classifyPrediction(question),
   yes: null,
   no: null,
   volume: 0,
@@ -172,116 +213,137 @@ export async function GET() {
       .filter(
         (event) =>
           event.active !== false &&
-          event.closed !== true,
+          event.closed !== true &&
+          !sportsPattern.test(event.title ?? ""),
       )
       .flatMap((event) =>
         (event.markets ?? [])
-          .filter((market) => market.active !== false && market.closed !== true)
+          .filter(
+            (market) =>
+              market.active !== false &&
+              market.closed !== true &&
+              !sportsPattern.test(market.question ?? ""),
+          )
           .map((market) => toPrediction(event, market))
           .filter((market): market is PredictionMarket => market !== null),
       )
-      .filter((market) => topicPattern.test(market.question))
-      .slice(0, 12);
+      .filter((market) => topicPattern.test(market.question));
 
   const notices: string[] = [];
-  try {
-    const payload = await fetchProvider(
-      "https://api.elections.kalshi.com/trade-api/v2/markets?status=open&limit=1000",
-    );
-    const markets = Array.isArray(payload)
-      ? payload
-      : payload &&
-          typeof payload === "object" &&
-          "markets" in payload &&
-          Array.isArray(payload.markets)
-        ? payload.markets
-        : null;
-    if (!markets) {
-      throw new Error("Kalshi markets response did not contain a market list.");
-    }
-    const predictions = (markets as KalshiMarket[])
-      .map(toKalshiPrediction)
-      .filter((market): market is PredictionMarket => market !== null)
-      .slice(0, 12);
-    if (predictions.length === 0) {
-      throw new Error("Kalshi returned no active matching markets.");
-    }
-    return NextResponse.json(
-      {
-        predictions,
-        source: "KALSHI PUBLIC MARKETS API",
-        live: true,
-        updatedAt: new Date().toISOString(),
-      },
-      { headers: { "Cache-Control": "no-store, max-age=0" } },
-    );
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Kalshi markets endpoint unavailable.";
-    notices.push(message);
-    console.warn("Kalshi prediction endpoint failed; trying Polymarket Gamma.", message);
-  }
+  let polymarketPredictions: PredictionMarket[] = [];
+  let kalshiPredictions: PredictionMarket[] = [];
+  let polymarketLive = false;
+  let kalshiLive = false;
 
   try {
     const payload = await fetchProvider(
-      "https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&order=volume24hr&ascending=false",
+      "https://gamma-api.polymarket.com/events?active=true&closed=false&limit=200&order=volume24hr&ascending=false",
     );
     if (!Array.isArray(payload)) {
       throw new Error("Polymarket events response was not a list.");
     }
-    const predictions = mapEventMarkets(payload as GammaEvent[]);
-    if (predictions.length === 0) {
-      throw new Error("Polymarket returned no active matching geopolitical or macro markets.");
-    }
-    return NextResponse.json(
-      {
-        predictions,
-        source: "POLYMARKET GAMMA API",
-        live: true,
-        notice: notices.join(" ") || undefined,
-        updatedAt: new Date().toISOString(),
-      },
-      { headers: { "Cache-Control": "no-store, max-age=0" } },
-    );
+    polymarketPredictions = mapEventMarkets(payload as GammaEvent[]);
+    polymarketLive = true;
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Gamma events endpoint unavailable.";
-    notices.push(message);
-    console.warn("Polymarket events endpoint failed; trying markets endpoint.", message);
+      error instanceof Error ? error.message : "Polymarket events endpoint unavailable.";
+    notices.push(`Polymarket: ${message}`);
+    console.warn("Polymarket prediction request failed.", error);
+    try {
+      const payload = await fetchProvider(
+        "https://gamma-api.polymarket.com/markets?active=true&closed=false&limit=200&order=volume24hr&ascending=false",
+      );
+      if (!Array.isArray(payload)) {
+        throw new Error("Polymarket markets response was not a list.");
+      }
+      polymarketPredictions = mapEventMarkets([
+        {
+          active: true,
+          closed: false,
+          markets: payload as GammaMarket[],
+        },
+      ]);
+      polymarketLive = true;
+    } catch (marketsError) {
+      const marketsMessage =
+        marketsError instanceof Error
+          ? marketsError.message
+          : "Polymarket markets endpoint unavailable.";
+      notices.push(`Polymarket markets: ${marketsMessage}`);
+      console.warn("Polymarket markets fallback failed.", marketsError);
+    }
   }
 
   try {
     const payload = await fetchProvider(
-      "https://gamma-api.polymarket.com/markets?active=true&closed=false&limit=100&order=volume24hr&ascending=false",
+      "https://api.elections.kalshi.com/trade-api/v2/events?status=open&limit=200&with_nested_markets=true",
     );
-    if (!Array.isArray(payload)) {
-      throw new Error("Polymarket markets response was not a list.");
+    const events =
+      payload &&
+      typeof payload === "object" &&
+      "events" in payload &&
+      Array.isArray(payload.events)
+        ? (payload.events as KalshiEvent[])
+        : null;
+    if (!events) {
+      throw new Error("Kalshi events response did not contain an event list.");
     }
-    const predictions = mapEventMarkets([
-      {
-        active: true,
-        closed: false,
-        markets: payload as GammaMarket[],
-      },
-    ]);
-    if (predictions.length === 0) {
-      throw new Error("Gamma has no active matching geopolitical or macro markets.");
-    }
+    kalshiPredictions = events
+      .filter(
+        (event) =>
+          !sportsPattern.test(
+            `${event.title ?? ""} ${event.sub_title ?? ""} ${event.category ?? ""}`,
+          ),
+      )
+      .flatMap((event) =>
+        (event.markets ?? []).map((market) =>
+          toKalshiPrediction({
+            ...market,
+            title: market.title ?? event.title,
+            subtitle: market.subtitle ?? event.sub_title,
+          }),
+        ),
+      )
+      .filter((market): market is PredictionMarket => market !== null)
+      .filter((market) => topicPattern.test(market.question))
+      .sort((a, b) => b.volume - a.volume);
+    kalshiLive = true;
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Kalshi events endpoint unavailable.";
+    notices.push(`Kalshi: ${message}`);
+    console.warn("Kalshi events request failed.", error);
+  }
+
+  const seenQuestions = new Set(
+    polymarketPredictions.map((market) => market.question.toLowerCase()),
+  );
+  const predictions = [
+    ...polymarketPredictions,
+    ...kalshiPredictions.filter((market) => {
+      const key = market.question.toLowerCase();
+      if (seenQuestions.has(key)) return false;
+      seenQuestions.add(key);
+      return true;
+    }),
+  ]
+    .slice(0, 60);
+  if (predictions.length > 0) {
     return NextResponse.json(
       {
         predictions,
-        source: "POLYMARKET GAMMA MARKETS API",
+        source:
+          polymarketLive && kalshiLive
+            ? "POLYMARKET GAMMA + KALSHI EVENTS"
+            : polymarketLive
+              ? "POLYMARKET GAMMA API"
+              : "KALSHI EVENTS API",
         live: true,
-        notice: notices.join(" ") || undefined,
+        notice: notices.length > 0 ? notices.join(" ") : undefined,
         updatedAt: new Date().toISOString(),
       },
       { headers: { "Cache-Control": "no-store, max-age=0" } },
     );
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Gamma markets endpoint unavailable.";
-    notices.push(message);
-    console.warn("Polymarket Gamma markets endpoint failed.", message);
   }
 
   console.warn("Prediction APIs unavailable; returning unpriced event watchlist.", notices);

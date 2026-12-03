@@ -31,6 +31,7 @@ export type FlyToRequest = {
 export type MarketQuote = {
   symbol: string;
   name: string;
+  category: "ENERGY" | "METALS" | "EQUITIES & RATES" | "FX & DIGITAL ASSETS";
   price: number;
   change: number | null;
   changePercent: number | null;
@@ -43,6 +44,7 @@ export type MarketQuote = {
 export type PredictionMarket = {
   id: string;
   question: string;
+  category: "GEOPOLITICS" | "MACRO" | "MARKETS";
   yes: number | null;
   no: number | null;
   volume: number;

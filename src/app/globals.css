@@ -255,6 +255,7 @@ button {
 .custom-scrollbar {
   scrollbar-color: rgba(71, 85, 105, 0.5) transparent;
   scrollbar-width: thin;
+  scroll-behavior: smooth;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
