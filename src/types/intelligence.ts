@@ -1,0 +1,174 @@
+export type NewsItem = {
+  id: string;
+  headline: string;
+  countryName: string;
+  iso2: string;
+  category: "TRADE" | "SECURITY" | "MONETARY" | "ENERGY" | "DIPLOMACY";
+  classification?: "TARIFFS" | "MARITIME" | "ENERGY" | "MACRO" | "DIPLOMACY";
+  publishedAt: string;
+  publishedTimestamp?: number;
+  location: [number, number] | null;
+  summary: string;
+  article: string;
+  url?: string;
+  impact: string;
+  source: string;
+  sentiment?: "POSITIVE" | "NEUTRAL" | "NEGATIVE";
+};
+
+export type MapLayer =
+  | "Geopolitics"
+  | "Maritime"
+  | "Markets"
+  | "Air Traffic";
+export type TerminalMode = MapLayer;
+export type FlyToRequest = {
+  center: [number, number];
+  zoom: number;
+  pitch: number;
+};
+
+export type MarketQuote = {
+  symbol: string;
+  name: string;
+  price: number;
+  change: number | null;
+  changePercent: number | null;
+  currency: string;
+  history: number[];
+  timestamp: number;
+  source: "YAHOO FINANCE" | "COINGECKO";
+};
+
+export type PredictionMarket = {
+  id: string;
+  question: string;
+  yes: number | null;
+  no: number | null;
+  volume: number;
+  volumeUnit?: "USD" | "CONTRACTS" | "MANA" | "UNAVAILABLE";
+  url: string;
+  endDate?: string;
+};
+
+export type Chokepoint = {
+  id: string;
+  name: string;
+  region: string;
+  coordinates: [number, number];
+  vessels24h: number | null;
+  vesselsObserved: number;
+  breakdown: {
+    crudeTankers: number | null;
+    containerCargo: number | null;
+    lngCarriers: number | null;
+    bulk: number | null;
+  };
+  tradeShare: string | null;
+  tradeVolume: string | null;
+  threat: "UNASSESSED" | "NORMAL" | "ELEVATED" | "HIGH ALERT";
+  trafficMode: "AIS OBSERVED" | "MODELED BASELINE";
+  source: string;
+  sourceNote: string;
+};
+
+export type VesselTelemetry = {
+  id: string;
+  name: string;
+  type: "TANKER" | "CONTAINER" | "LNG" | "BULK" | "CARGO" | "OTHER";
+  chokepointId: string | null;
+  coordinates: [number, number];
+  speedKnots: number;
+  course: number;
+  timestamp: number;
+  mode?: "AIS LIVE" | "MODELED";
+};
+
+export type FlightTelemetry = {
+  id: string;
+  callsign: string;
+  originCountry: string;
+  coordinates: [number, number];
+  altitudeMeters: number | null;
+  speedMetersPerSecond: number | null;
+  heading: number | null;
+  onGround: boolean;
+  lastContact: number;
+};
+
+export type SearchLocation = {
+  label: string;
+  longitude: number;
+  latitude: number;
+  kind: "COUNTRY" | "CHOKEPOINT" | "CITY";
+  iso2?: string;
+};
+
+export type CountryProfile = {
+  name: string;
+  iso2: string;
+  iso3: string;
+  capital: string;
+  region: string;
+  population: string;
+  gdp: string;
+  source?: string;
+  risk: "UNASSESSED" | "LOW" | "GUARDED" | "ELEVATED" | "HIGH";
+  summary: string;
+};
+
+export type FeedResponse = {
+  items: NewsItem[];
+  source: string;
+  live: boolean;
+  notice?: string;
+  updatedAt: string;
+};
+
+export type MarketsResponse = {
+  quotes: MarketQuote[];
+  source: string;
+  live: boolean;
+  notice?: string;
+  updatedAt: string;
+};
+
+export type PredictionsResponse = {
+  predictions: PredictionMarket[];
+  source: string;
+  live: boolean;
+  notice?: string;
+  updatedAt: string;
+};
+
+export type MaritimeResponse = {
+  chokepoints: Chokepoint[];
+  vessels: VesselTelemetry[];
+  source: string;
+  liveAisConnected: boolean;
+  coverageStartedAt?: string;
+  notice: string;
+  updatedAt: string;
+};
+
+export type FlightResponse = {
+  flights: FlightTelemetry[];
+  live: boolean;
+  stale: boolean;
+  simulated: boolean;
+  source: string;
+  notice?: string;
+  updatedAt: string;
+};
+
+export type CountryFeatureProperties = {
+  ADMIN?: string;
+  NAME?: string;
+  name?: string;
+  ISO_A2?: string;
+  ISO_A3?: string;
+  ADM0_A3?: string;
+  "ISO3166-1-Alpha-2"?: string;
+  "ISO3166-1-Alpha-3"?: string;
+  [key: string]: unknown;
+};

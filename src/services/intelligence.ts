@@ -1,0 +1,414 @@
+import type { CountryProfile, NewsItem } from "@/types/intelligence";
+
+const categoryRules: Array<{
+  category: NewsItem["category"];
+  pattern: RegExp;
+}> = [
+  { category: "TRADE", pattern: /tariff|trade|export|import|sanction|supply chain/i },
+  { category: "SECURITY", pattern: /military|security|conflict|defense|naval|attack/i },
+  { category: "ENERGY", pattern: /oil|gas|energy|crude|lng|opec|pipeline/i },
+  { category: "MONETARY", pattern: /central bank|rate|inflation|currency|fed |ecb|macro/i },
+];
+
+const negativeSignals =
+  /\b(escalat|attack|strike|crisis|sanction|risk|threat|clash|disrupt|decline|fall|loss|war|shortage)\w*/i;
+const positiveSignals =
+  /\b(agreement|deal|growth|surge|advance|rebound|ease|reopen|cooperation|record high)\w*/i;
+
+const headlineLocations: Array<{
+  pattern: RegExp;
+  name: string;
+  iso2: string;
+  coordinates: [number, number];
+}> = [
+  { pattern: /\b(united states|u\.s\.|washington|white house)\b/i, name: "United States", iso2: "US", coordinates: [-98.5, 39.8] },
+  { pattern: /\b(china|beijing)\b/i, name: "China", iso2: "CN", coordinates: [104.2, 35.9] },
+  { pattern: /\b(iran|tehran)\b/i, name: "Iran", iso2: "IR", coordinates: [53.7, 32.4] },
+  { pattern: /\b(israel|jerusalem|gaza)\b/i, name: "Israel", iso2: "IL", coordinates: [34.8, 31.0] },
+  { pattern: /\b(ukraine|kyiv)\b/i, name: "Ukraine", iso2: "UA", coordinates: [31.2, 48.4] },
+  { pattern: /\b(russia|moscow)\b/i, name: "Russia", iso2: "RU", coordinates: [105.3, 61.5] },
+  { pattern: /\b(singapore|malacca)\b/i, name: "Singapore", iso2: "SG", coordinates: [103.8, 1.35] },
+  { pattern: /\b(germany|berlin|frankfurt|ecb)\b/i, name: "Germany", iso2: "DE", coordinates: [10.45, 51.16] },
+  { pattern: /\b(egypt|suez|cairo)\b/i, name: "Egypt", iso2: "EG", coordinates: [30.8, 26.8] },
+  { pattern: /\b(taiwan|taipei)\b/i, name: "Taiwan", iso2: "TW", coordinates: [121, 23.7] },
+];
+
+export function getCountryProfile(
+  name: string,
+  iso2: string,
+  iso3 = "",
+): CountryProfile {
+  return {
+    name,
+    iso2: iso2 || "—",
+    iso3: iso3 || iso2 || "—",
+    capital: "LOADING",
+    region: "LOADING",
+    population: "LOADING",
+    gdp: "Not provided",
+    risk: "UNASSESSED",
+    summary:
+      "Loading country metadata from REST Countries. Country intelligence below is sourced from current news feeds.",
+  };
+}
+
+export function classifyHeadline(
+  headline: string,
+): Pick<NewsItem, "category" | "classification" | "sentiment"> {
+  const matchedCategory = categoryRules.find(({ pattern }) =>
+    pattern.test(headline),
+  );
+  const classification: NonNullable<NewsItem["classification"]> =
+    /tariff|dut(y|ies)|trade restriction/i.test(headline)
+      ? "TARIFFS"
+      : /maritime|shipping|ship|strait|port|vessel|canal/i.test(headline)
+        ? "MARITIME"
+        : /oil|gas|energy|crude|lng|opec|pipeline/i.test(headline)
+          ? "ENERGY"
+          : /central bank|rate|inflation|currency|fed |ecb|macro/i.test(headline)
+            ? "MACRO"
+            : "DIPLOMACY";
+  return {
+    category: matchedCategory?.category ?? "DIPLOMACY",
+    classification,
+    sentiment: negativeSignals.test(headline)
+      ? "NEGATIVE"
+      : positiveSignals.test(headline)
+        ? "POSITIVE"
+        : "NEUTRAL",
+  };
+}
+
+type LiveNewsRequest = {
+  country?: string;
+  topic?: string;
+};
+
+type LiveNewsResult = {
+  items: NewsItem[];
+  source: string;
+  live: boolean;
+  notice?: string;
+  updatedAt: string;
+};
+
+type RssProvider = {
+  name: string;
+  url: string;
+};
+
+type NewsCacheEntry = {
+  expiresAt: number;
+  result: LiveNewsResult;
+};
+
+const NEWS_CACHE_TTL_MS = 120_000;
+const BBC_WORLD_RSS: RssProvider = {
+  name: "BBC WORLD RSS",
+  url: "https://feeds.bbci.co.uk/news/world/rss.xml",
+};
+const AL_JAZEERA_RSS: RssProvider = {
+  name: "AL JAZEERA RSS",
+  url: "https://www.aljazeera.com/xml/rss/all.xml",
+};
+const countryAliases: Record<string, string[]> = {
+  "united states": ["u s", "usa", "america", "washington", "white house"],
+  "united kingdom": ["uk", "britain", "british", "london"],
+  "south korea": ["korea", "seoul"],
+  "north korea": ["pyongyang"],
+  "united arab emirates": ["uae", "emirates", "dubai", "abu dhabi"],
+  "saudi arabia": ["saudi", "riyadh"],
+  "russia": ["moscow", "kremlin"],
+  "china": ["beijing", "chinese"],
+  "iran": ["tehran", "iranian"],
+  "israel": ["jerusalem", "israeli", "gaza"],
+  "ukraine": ["kyiv", "ukrainian"],
+  "egypt": ["cairo", "egyptian"],
+  "taiwan": ["taipei"],
+  "japan": ["tokyo", "japanese"],
+  "india": ["new delhi", "indian"],
+};
+
+const newsCacheRoot = globalThis as typeof globalThis & {
+  __aetherLiveNewsCache?: Map<string, NewsCacheEntry>;
+};
+
+function getNewsCache() {
+  if (!newsCacheRoot.__aetherLiveNewsCache) {
+    newsCacheRoot.__aetherLiveNewsCache = new Map();
+  }
+  return newsCacheRoot.__aetherLiveNewsCache;
+}
+
+function normalizeText(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function decodeXml(value: string) {
+  return value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, "$1")
+    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => {
+      const point = Number.parseInt(code, 16);
+      return point <= 0x10ffff ? String.fromCodePoint(point) : "";
+    })
+    .replace(/&#(\d+);/g, (_, code: string) => {
+      const point = Number.parseInt(code, 10);
+      return point <= 0x10ffff ? String.fromCodePoint(point) : "";
+    })
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'");
+}
+
+function cleanXmlText(value: string) {
+  return decodeXml(value)
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function xmlTag(block: string, tag: string) {
+  const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = block.match(
+    new RegExp(`<${escapedTag}\\b[^>]*>([\\s\\S]*?)<\\/${escapedTag}\\s*>`, "i"),
+  );
+  return match?.[1] ? cleanXmlText(match[1]) : "";
+}
+
+function mentionsCountry(text: string, countryName: string) {
+  const normalizedText = ` ${normalizeText(text)} `;
+  const normalizedCountry = normalizeText(countryName);
+  const terms = [normalizedCountry, ...(countryAliases[normalizedCountry] ?? [])];
+  const headlineLocation = headlineLocations.find(
+    (location) => normalizeText(location.name) === normalizedCountry,
+  );
+  return terms.some((term) => normalizedText.includes(` ${normalizeText(term)} `)) ||
+    (headlineLocation?.pattern.test(text) ?? false);
+}
+
+function formatPublishedAt(value: string) {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return value || "DATE NOT PROVIDED";
+  return `${new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(timestamp))} UTC`;
+}
+
+function parseRss(
+  xml: string,
+  source: string,
+  request: LiveNewsRequest,
+  filterForRequest: boolean,
+): NewsItem[] {
+  const blocks = xml.match(/<item\b[^>]*>[\s\S]*?<\/item\s*>/gi) ?? [];
+  return blocks.flatMap((block, index) => {
+    const headline = xmlTag(block, "title");
+    const rawUrl = xmlTag(block, "link");
+    if (!headline || !rawUrl) return [];
+    let url: URL;
+    try {
+      url = new URL(rawUrl);
+    } catch {
+      return [];
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") return [];
+
+    const excerpt = xmlTag(block, "description");
+    const text = `${headline} ${excerpt}`;
+    if (
+      filterForRequest &&
+      request.country &&
+      !mentionsCountry(text, request.country)
+    ) {
+      return [];
+    }
+    if (
+      filterForRequest &&
+      request.topic &&
+      !normalizeText(text).includes(normalizeText(request.topic))
+    ) {
+      return [];
+    }
+
+    const rawPublishedAt = xmlTag(block, "pubDate");
+    const publishedTimestamp = Date.parse(rawPublishedAt);
+    const classification = classifyHeadline(headline);
+    const matchedLocation = request.country
+      ? undefined
+      : headlineLocations.find(({ pattern }) => pattern.test(headline));
+    const sourceName = xmlTag(block, "source") || source;
+    const articleText = excerpt
+      ? `RSS excerpt: ${excerpt}`
+      : "This live RSS item contains headline metadata only. Open the publisher source for the full article.";
+    return [{
+      id: `rss-${source.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${index}-${url.toString()}`,
+      headline,
+      countryName:
+        request.country ??
+        matchedLocation?.name ??
+        "Global Intelligence",
+      iso2: matchedLocation?.iso2 ?? "",
+      ...classification,
+      publishedAt: formatPublishedAt(rawPublishedAt),
+      publishedTimestamp: Number.isFinite(publishedTimestamp)
+        ? publishedTimestamp
+        : undefined,
+      location: matchedLocation?.coordinates ?? null,
+      summary: excerpt || `Live report from ${sourceName}.`,
+      article: articleText,
+      url: url.toString(),
+      impact: `Automated headline classification: ${classification.category}; sentiment: ${classification.sentiment}. Analyst validation is required.`,
+      source: sourceName,
+    }];
+  }).sort(
+    (left, right) =>
+      (right.publishedTimestamp ?? 0) - (left.publishedTimestamp ?? 0),
+  );
+}
+
+function googleNewsUrl(request: LiveNewsRequest) {
+  const country = request.country?.replace(/["\r\n]/g, " ").trim();
+  const topic = request.topic?.replace(/["\r\n]/g, " ").trim();
+  const query = topic
+    ? `"${topic}" (shipping OR maritime OR port OR vessel)`
+    : country
+      ? `"${country}"`
+      : "(geopolitics OR trade OR tariffs OR maritime OR sanctions OR energy OR central banks OR conflict)";
+  const url = new URL("https://news.google.com/rss/search");
+  url.searchParams.set("q", query);
+  url.searchParams.set("hl", "en-US");
+  url.searchParams.set("gl", "US");
+  url.searchParams.set("ceid", "US:en");
+  return url.toString();
+}
+
+async function fetchRss(
+  provider: RssProvider,
+  request: LiveNewsRequest,
+  filterForRequest: boolean,
+) {
+  const response = await fetch(provider.url, {
+    cache: "no-store",
+    headers: {
+      Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    },
+    signal: AbortSignal.timeout(7_000),
+  });
+  if (!response.ok) {
+    throw new Error(`${provider.name} returned HTTP ${response.status}`);
+  }
+  const xml = await response.text();
+  if (!/<item\b/i.test(xml)) {
+    throw new Error(`${provider.name} returned an invalid RSS feed`);
+  }
+  return parseRss(xml, provider.name, request, filterForRequest);
+}
+
+function rememberLiveResult(
+  key: string,
+  items: NewsItem[],
+  source: string,
+): LiveNewsResult {
+  const result: LiveNewsResult = {
+    items: [...items]
+      .sort(
+        (left, right) =>
+          (right.publishedTimestamp ?? 0) - (left.publishedTimestamp ?? 0),
+      )
+      .slice(0, 12),
+    source,
+    live: items.length > 0,
+    updatedAt: new Date().toISOString(),
+  };
+  if (result.live) {
+    getNewsCache().set(key, {
+      expiresAt: Date.now() + NEWS_CACHE_TTL_MS,
+      result,
+    });
+  }
+  return result;
+}
+
+export async function searchLiveNews(
+  request: LiveNewsRequest,
+): Promise<LiveNewsResult> {
+  const normalizedRequest = {
+    country: request.country?.trim().slice(0, 100),
+    topic: request.topic?.trim().slice(0, 100),
+  };
+  const key = normalizedRequest.country
+    ? `country:${normalizedRequest.country.toLowerCase()}`
+    : normalizedRequest.topic
+      ? `topic:${normalizedRequest.topic.toLowerCase()}`
+      : "global";
+  const cached = getNewsCache().get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.result;
+  if (cached) getNewsCache().delete(key);
+
+  const googleProvider = {
+    name: "GOOGLE NEWS RSS",
+    url: googleNewsUrl(normalizedRequest),
+  };
+  const errors: string[] = [];
+  try {
+    const items = await fetchRss(googleProvider, normalizedRequest, false);
+    if (items.length > 0) {
+      return rememberLiveResult(key, items, googleProvider.name);
+    }
+    errors.push("Google News RSS returned no matching articles.");
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Google News RSS is unavailable.";
+    errors.push(message);
+    console.warn("Primary live news provider unavailable.", message);
+  }
+
+  const fallbackResults = await Promise.all(
+    [BBC_WORLD_RSS, AL_JAZEERA_RSS].map(async (provider) => {
+      try {
+        return {
+          provider,
+          items: await fetchRss(provider, normalizedRequest, true),
+        };
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : `${provider.name} unavailable.`;
+        errors.push(message);
+        console.warn("Fallback live news provider unavailable.", message);
+        return { provider, items: [] as NewsItem[] };
+      }
+    }),
+  );
+  const availableItems = fallbackResults.flatMap((result) => result.items);
+  const sources = [...new Set(
+    fallbackResults
+      .filter((result) => result.items.length > 0)
+      .map((result) => result.provider.name),
+  )];
+  if (availableItems.length > 0) {
+    return rememberLiveResult(key, availableItems, sources.join(" + "));
+  }
+
+  return {
+    items: [],
+    source: "LIVE RSS PROVIDERS UNAVAILABLE",
+    live: false,
+    notice: errors.join(" "),
+    updatedAt: new Date().toISOString(),
+  };
+}
