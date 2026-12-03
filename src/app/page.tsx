@@ -57,6 +57,7 @@ export default function Home() {
   const [globalNewsSource, setGlobalNewsSource] = useState("GDELT DOC API");
   const [globalNewsLive, setGlobalNewsLive] = useState(false);
   const [globalNewsNotice, setGlobalNewsNotice] = useState<string>();
+  const [globalNewsRefreshing, setGlobalNewsRefreshing] = useState(false);
   const [countryNewsSource, setCountryNewsSource] = useState("GDELT DOC API");
   const [countryNewsLive, setCountryNewsLive] = useState(false);
   const [countryNewsNotice, setCountryNewsNotice] = useState<string>();
@@ -83,6 +84,7 @@ export default function Home() {
   const [flightSource, setFlightSource] = useState("ADSB.LOL");
   const [flightNotice, setFlightNotice] = useState<string>();
   const countryRequest = useRef<AbortController | null>(null);
+  const globalNewsRefreshRequest = useRef<AbortController | null>(null);
 
   const selectedChokepoint = useMemo(
     () =>
@@ -92,6 +94,31 @@ export default function Home() {
   );
   const selectedChokepointName = selectedChokepoint?.name;
   const airTrafficEnabled = activeLayers.includes("Air Traffic");
+
+  const refreshGlobalNews = useCallback(async () => {
+    if (globalNewsRefreshRequest.current) return;
+    const controller = new AbortController();
+    globalNewsRefreshRequest.current = controller;
+    setGlobalNewsRefreshing(true);
+    try {
+      const data = await getNewsFeed(undefined, controller.signal, undefined, true);
+      setGlobalBriefs(data.items);
+      setGlobalNewsSource(data.source);
+      setGlobalNewsLive(data.live);
+      setGlobalNewsNotice(data.notice);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setGlobalNewsLive(false);
+      setGlobalNewsNotice(
+        error instanceof Error ? error.message : "Unable to refresh global news.",
+      );
+    } finally {
+      if (globalNewsRefreshRequest.current === controller) {
+        globalNewsRefreshRequest.current = null;
+        setGlobalNewsRefreshing(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -194,6 +221,7 @@ export default function Home() {
       active = false;
       window.clearInterval(refreshTimer);
       controllers.forEach((controller) => controller.abort());
+      globalNewsRefreshRequest.current?.abort();
     };
   }, []);
 
@@ -561,6 +589,8 @@ export default function Home() {
         degraded={!globalNewsLive}
         predictionSource={predictionSource}
         predictionDegraded={!predictionLive}
+        onRefreshNews={() => void refreshGlobalNews()}
+        refreshingNews={globalNewsRefreshing}
       />
       {globalNewsNotice && !globalNewsLive && mode === "Geopolitics" && !profile && (
         <div className="absolute bottom-12 left-3 z-10 max-w-[340px] border border-amber-400/20 bg-[#0A0F1C]/90 px-2.5 py-1.5 font-mono text-[8px] text-amber-200/80 md:left-5">

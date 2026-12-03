@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Crosshair, Radio } from "lucide-react";
+import { ChevronRight, Crosshair, Radio, RefreshCw } from "lucide-react";
 import type { NewsItem, PredictionMarket } from "@/types/intelligence";
 
 type Props = {
@@ -13,7 +13,17 @@ type Props = {
   degraded: boolean;
   predictionSource: string;
   predictionDegraded: boolean;
+  onRefreshNews: () => void;
+  refreshingNews: boolean;
 };
+
+type NewsFilter = "ALL" | "GEOPOLITICS" | "COMMODITIES" | "MACRO / CPI";
+const newsFilters: NewsFilter[] = [
+  "ALL",
+  "GEOPOLITICS",
+  "COMMODITIES",
+  "MACRO / CPI",
+];
 
 function formatPredictionVolume(prediction: PredictionMarket) {
   if (prediction.volumeUnit === "CONTRACTS") {
@@ -47,10 +57,18 @@ export default function GlobalFeed({
   degraded,
   predictionSource,
   predictionDegraded,
+  onRefreshNews,
+  refreshingNews,
 }: Props) {
   const [view, setView] = useState<"signals" | "predictions">("signals");
+  const [newsFilter, setNewsFilter] = useState<NewsFilter>("ALL");
   const activeSource = view === "signals" ? source : predictionSource;
   const activeDegraded = view === "signals" ? degraded : predictionDegraded;
+  const visibleItems = items.filter((item) => {
+    if (newsFilter === "ALL") return true;
+    if (newsFilter === "MACRO / CPI") return item.classification === "MACRO";
+    return item.classification === newsFilter;
+  });
   const headlineText = items.map((item) => item.headline).join(" ");
   const threatHeuristic = items.length === 0
     ? "AWAITING"
@@ -75,9 +93,24 @@ export default function GlobalFeed({
             MONITOR
           </p>
         </div>
-        <div className={`flex items-center gap-1 font-mono text-[8px] ${activeDegraded ? "text-amber-300" : "text-emerald-300"}`}>
-          <Radio size={11} />
-          {activeDegraded ? "LIVE UNAVAILABLE" : "● LIVE FEED"}
+        <div className="flex items-center gap-1.5">
+          <div className={`flex items-center gap-1 font-mono text-[8px] ${activeDegraded ? "text-amber-300" : "text-emerald-300"}`}>
+            <Radio size={11} />
+            {activeDegraded ? "LIVE UNAVAILABLE" : "● LIVE FEED"}
+          </div>
+          <button
+            type="button"
+            onClick={onRefreshNews}
+            disabled={refreshingNews}
+            aria-label="Refresh live news feed"
+            title="Fetch the latest news now"
+            className="grid h-5 w-5 place-items-center border border-slate-700/80 text-slate-400 transition hover:border-sky-400/60 hover:text-sky-300 disabled:cursor-wait disabled:opacity-60"
+          >
+            <RefreshCw
+              size={11}
+              className={refreshingNews ? "animate-spin" : ""}
+            />
+          </button>
         </div>
       </div>
 
@@ -125,9 +158,28 @@ export default function GlobalFeed({
         </span>
       </div>
 
+      {view === "signals" && (
+        <div className="flex gap-1 overflow-x-auto border-b border-slate-800/80 px-2 py-1.5">
+          {newsFilters.map((filter) => (
+            <button
+              key={filter}
+              type="button"
+              onClick={() => setNewsFilter(filter)}
+              className={`shrink-0 border px-1.5 py-1 font-mono text-[7px] tracking-[0.04em] transition ${
+                newsFilter === filter
+                  ? "border-sky-400/40 bg-sky-400/[0.08] text-sky-200"
+                  : "border-transparent text-slate-500 hover:border-slate-700 hover:text-slate-300"
+              }`}
+            >
+              {filter}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="custom-scrollbar overflow-y-auto">
         {view === "signals"
-          ? items.map((item, index) => {
+          ? visibleItems.map((item, index) => {
               const selected = selectedId === item.id;
               const sentimentTone =
                 item.sentiment === "NEGATIVE"
@@ -222,11 +274,13 @@ export default function GlobalFeed({
                 )}
               </a>
             ))}
-        {view === "signals" && items.length === 0 && (
+        {view === "signals" && visibleItems.length === 0 && (
           <div className="px-3 py-6 text-center font-mono text-[9px] text-slate-500">
-            {degraded
-              ? "NO LIVE STORIES AVAILABLE"
-              : "NO LIVE STORIES RETURNED"}
+            {items.length > 0
+              ? "NO SIGNALS MATCH THIS FILTER"
+              : degraded
+                ? "NO LIVE STORIES AVAILABLE"
+                : "NO LIVE STORIES RETURNED"}
           </div>
         )}
         {view === "predictions" && predictions.length === 0 && (
@@ -241,7 +295,7 @@ export default function GlobalFeed({
       <div className="flex items-center justify-between px-3 py-2 font-mono text-[8px] tracking-[0.08em] text-slate-600">
         <span>
           {view === "signals"
-            ? `${items.length} SIGNALS`
+            ? `${visibleItems.length} SIGNALS`
             : `${predictions.length} ${predictionDegraded ? "WATCH ITEMS" : "MARKETS"}`}
         </span>
         <span>{activeDegraded ? "LIVE SOURCE UNAVAILABLE" : "UTC // GLOBAL"}</span>

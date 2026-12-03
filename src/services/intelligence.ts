@@ -82,6 +82,7 @@ export function classifyHeadline(
 type LiveNewsRequest = {
   country?: string;
   topic?: string;
+  refresh?: boolean;
 };
 
 type LiveNewsResult = {
@@ -111,6 +112,32 @@ const AL_JAZEERA_RSS: RssProvider = {
   name: "AL JAZEERA RSS",
   url: "https://www.aljazeera.com/xml/rss/all.xml",
 };
+type NewsPillar = "GEOPOLITICS" | "COMMODITIES" | "MACRO" | "MARITIME";
+const globalNewsStreams: Array<{
+  pillar: NewsPillar;
+  query: string;
+}> = [
+  {
+    pillar: "GEOPOLITICS",
+    query:
+      "geopolitics OR sanctions OR tariffs OR military conflict OR Strait of Hormuz when:1d",
+  },
+  {
+    pillar: "COMMODITIES",
+    query:
+      "(Brent crude OR WTI oil OR gold price OR Bitcoin OR S&P 500) AND (surge OR drop OR rally OR why OR falls OR rises) when:1d",
+  },
+  {
+    pillar: "MACRO",
+    query:
+      "(CPI OR PPI OR inflation OR GDP OR Federal Reserve OR interest rates OR payrolls) when:2d",
+  },
+  {
+    pillar: "MARITIME",
+    query:
+      "(shipping OR supply chain OR Strait of Malacca OR Red Sea OR Suez Canal) when:2d",
+  },
+];
 const countryAliases: Record<string, string[]> = {
   "united states": ["u s", "usa", "america", "washington", "white house"],
   "united kingdom": ["uk", "britain", "british", "london"],
@@ -295,6 +322,34 @@ function googleNewsUrl(request: LiveNewsRequest) {
   return url.toString();
 }
 
+function googleNewsSearchUrl(query: string) {
+  const url = new URL("https://news.google.com/rss/search");
+  url.searchParams.set("q", query);
+  url.searchParams.set("hl", "en-US");
+  url.searchParams.set("gl", "US");
+  url.searchParams.set("ceid", "US:en");
+  return url.toString();
+}
+
+function classifyNewsPillar(
+  headline: string,
+  fallback: NewsPillar,
+): NewsPillar {
+  if (/shipping|supply chain|strait|red sea|suez canal|maritime|port|vessel/i.test(headline)) {
+    return "MARITIME";
+  }
+  if (/brent|wti|crude|oil|gold|bitcoin|\bS&P 500\b|commodity|commodities/i.test(headline)) {
+    return "COMMODITIES";
+  }
+  if (/cpi|ppi|inflation|\bgdp\b|federal reserve|interest rate|payroll|employment|central bank/i.test(headline)) {
+    return "MACRO";
+  }
+  if (/geopolit|sanction|tariff|military conflict|war|ceasefire|diplomac/i.test(headline)) {
+    return "GEOPOLITICS";
+  }
+  return fallback;
+}
+
 async function fetchRss(
   provider: RssProvider,
   request: LiveNewsRequest,
@@ -323,6 +378,7 @@ function rememberLiveResult(
   key: string,
   items: NewsItem[],
   source: string,
+  limit = 12,
 ): LiveNewsResult {
   const result: LiveNewsResult = {
     items: [...items]
@@ -330,7 +386,7 @@ function rememberLiveResult(
         (left, right) =>
           (right.publishedTimestamp ?? 0) - (left.publishedTimestamp ?? 0),
       )
-      .slice(0, 12),
+      .slice(0, limit),
     source,
     live: items.length > 0,
     updatedAt: new Date().toISOString(),
@@ -357,8 +413,70 @@ export async function searchLiveNews(
       ? `topic:${normalizedRequest.topic.toLowerCase()}`
       : "global";
   const cached = getNewsCache().get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.result;
+  if (!request.refresh && cached && cached.expiresAt > Date.now()) {
+    return cached.result;
+  }
   if (cached) getNewsCache().delete(key);
+
+  if (!normalizedRequest.country && !normalizedRequest.topic) {
+    const streamResults = await Promise.allSettled(
+      globalNewsStreams.map(async (stream) => {
+        const provider: RssProvider = {
+          name: `GOOGLE NEWS // ${stream.pillar}`,
+          url: googleNewsSearchUrl(stream.query),
+        };
+        const items = await fetchRss(provider, normalizedRequest, false);
+        return items.map((item) => ({
+          ...item,
+          classification: classifyNewsPillar(item.headline, stream.pillar),
+        }));
+      }),
+    );
+    const errors: string[] = [];
+    const uniqueItems = new Map<string, NewsItem>();
+    for (const [index, result] of streamResults.entries()) {
+      if (result.status === "rejected") {
+        const message =
+          result.reason instanceof Error
+            ? result.reason.message
+            : `${globalNewsStreams[index].pillar} news stream failed.`;
+        errors.push(`${globalNewsStreams[index].pillar}: ${message}`);
+        console.warn(
+          `Google News ${globalNewsStreams[index].pillar} stream failed.`,
+          result.reason,
+        );
+        continue;
+      }
+      for (const item of result.value) {
+        const key = normalizeText(item.headline);
+        if (key && !uniqueItems.has(key)) uniqueItems.set(key, item);
+      }
+    }
+
+    const items = [...uniqueItems.values()].sort(
+      (left, right) =>
+        (right.publishedTimestamp ?? 0) - (left.publishedTimestamp ?? 0),
+    );
+    if (items.length > 0) {
+      const liveStreamCount = streamResults.filter(
+        (result) => result.status === "fulfilled" && result.value.length > 0,
+      ).length;
+      return rememberLiveResult(
+        key,
+        items,
+        `GOOGLE NEWS // ${liveStreamCount}/4 STREAMS`,
+        30,
+      );
+    }
+
+    return {
+      items: [],
+      source: "GOOGLE NEWS STREAMS UNAVAILABLE",
+      live: false,
+      notice: errors.join(" ") || "Google News streams returned no articles.",
+      updatedAt: new Date().toISOString(),
+    };
+  }
 
   const googleProvider = {
     name: "GOOGLE NEWS RSS",

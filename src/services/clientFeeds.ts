@@ -26,10 +26,12 @@ export function getNewsFeed(
   country?: string,
   signal?: AbortSignal,
   topic?: string,
+  refresh = false,
 ): Promise<FeedResponse> {
   const url = new URL("/api/news", window.location.origin);
   if (country) url.searchParams.set("country", country);
   if (topic) url.searchParams.set("topic", topic);
+  if (refresh) url.searchParams.set("refresh", "1");
   return getJSON<FeedResponse>(url.toString(), signal);
 }
 

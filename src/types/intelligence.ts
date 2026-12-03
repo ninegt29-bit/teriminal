@@ -4,7 +4,14 @@ export type NewsItem = {
   countryName: string;
   iso2: string;
   category: "TRADE" | "SECURITY" | "MONETARY" | "ENERGY" | "DIPLOMACY";
-  classification?: "TARIFFS" | "MARITIME" | "ENERGY" | "MACRO" | "DIPLOMACY";
+  classification?:
+    | "TARIFFS"
+    | "MARITIME"
+    | "ENERGY"
+    | "MACRO"
+    | "DIPLOMACY"
+    | "GEOPOLITICS"
+    | "COMMODITIES";
   publishedAt: string;
   publishedTimestamp?: number;
   location: [number, number] | null;
