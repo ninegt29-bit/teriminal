@@ -149,7 +149,7 @@ async function getDigitalAssetQuotes(): Promise<{
         continue;
       }
       const previousPrice = price / (1 + changePercent / 100);
-      const history = (asset.sparkline_in_7d?.price ?? []).filter(
+      const history = (asset?.sparkline_in_7d?.price ?? []).filter(
         (value): value is number =>
           typeof value === "number" && Number.isFinite(value),
       );
