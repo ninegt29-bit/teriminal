@@ -386,14 +386,14 @@ export default function MapCanvas({
           {
             id: "ocean-background",
             type: "background",
-            paint: { "background-color": "#000000" },
+            paint: { "background-color": "#071326" },
           },
           {
             id: "dark-basemap",
             type: "raster",
             source: "esri-dark-gray",
             paint: {
-              "raster-opacity": 0.82,
+              "raster-opacity": 0.36,
               "raster-saturation": -0.3,
               "raster-contrast": 0.35,
               "raster-brightness-min": 0,
@@ -418,10 +418,10 @@ export default function MapCanvas({
         map.setSky({
           "sky-color": "#000000",
           "horizon-color": "#000000",
-          "fog-color": "#000000",
+          "fog-color": "#071326",
           "fog-ground-blend": 0,
           "sky-horizon-blend": 0,
-          "atmosphere-blend": 0,
+          "atmosphere-blend": 0.18,
         });
       } catch (error) {
         console.warn("Unable to apply custom globe sky.", error);
@@ -686,8 +686,8 @@ export default function MapCanvas({
           type: "fill",
           source: "countries",
           paint: {
-            "fill-color": "#050505",
-            "fill-opacity": 0.86,
+            "fill-color": "#121B2E",
+            "fill-opacity": 0.94,
           },
         });
         map.addLayer({
@@ -695,7 +695,7 @@ export default function MapCanvas({
           type: "line",
           source: "countries",
           paint: {
-            "line-color": "#1E3A5F",
+            "line-color": "#254B75",
             "line-width": 0.7,
             "line-opacity": 0.7,
           },

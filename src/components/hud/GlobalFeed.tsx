@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ChevronRight, Crosshair, Radio, RefreshCw } from "lucide-react";
 import type {
   NewsFeedCategory,
@@ -20,6 +20,7 @@ type Props = {
   onRefreshNews: () => void;
   onCategoryChange: (category: NewsFilter) => void;
   refreshingNews: boolean;
+  layout?: "floating" | "terminal";
 };
 
 type NewsFilter = "ALL" | NewsFeedCategory;
@@ -36,58 +37,6 @@ const newsFilters: NewsFilter[] = [
   "CRYPTO",
   "MARITIME",
 ];
-
-type Catalyst = { label: string; date: Date };
-
-function firstFridayAt1330Utc(year: number, month: number) {
-  const firstDay = new Date(Date.UTC(year, month, 1));
-  const day = 1 + ((5 - firstDay.getUTCDay() + 7) % 7);
-  return new Date(Date.UTC(year, month, day, 13, 30));
-}
-
-function nextNfp(now: Date) {
-  let date = firstFridayAt1330Utc(now.getUTCFullYear(), now.getUTCMonth());
-  if (date <= now) date = firstFridayAt1330Utc(now.getUTCFullYear(), now.getUTCMonth() + 1);
-  return date;
-}
-
-function nextCpi(now: Date) {
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth();
-  const makeDate = (targetYear: number, targetMonth: number) => {
-    let date = new Date(Date.UTC(targetYear, targetMonth, 13, 13, 30));
-    if (date.getUTCDay() === 6) date = new Date(Date.UTC(targetYear, targetMonth, 12, 13, 30));
-    if (date.getUTCDay() === 0) date = new Date(Date.UTC(targetYear, targetMonth, 14, 13, 30));
-    return date;
-  };
-  let date = makeDate(year, month);
-  if (date <= now) date = makeDate(year, month + 1);
-  return date;
-}
-
-function nextEia(now: Date) {
-  const date = new Date(now);
-  const daysUntilWednesday = (3 - date.getUTCDay() + 7) % 7;
-  date.setUTCDate(date.getUTCDate() + daysUntilWednesday);
-  date.setUTCHours(15, 30, 0, 0);
-  if (date <= now) date.setUTCDate(date.getUTCDate() + 7);
-  return date;
-}
-
-function countdownLabel(target: Date, now: Date) {
-  const remainingHours = Math.max(0, Math.floor((target.getTime() - now.getTime()) / 3_600_000));
-  const days = Math.floor(remainingHours / 24);
-  const hours = remainingHours % 24;
-  return `${days}D ${hours}H`;
-}
-
-function upcomingCatalysts(now: Date): Catalyst[] {
-  return [
-    { label: "US NFP", date: nextNfp(now) },
-    { label: "US CPI", date: nextCpi(now) },
-    { label: "EIA OIL", date: nextEia(now) },
-  ];
-}
 
 function formatPredictionVolume(prediction: PredictionMarket) {
   if (prediction.volumeUnit === "CONTRACTS") {
@@ -124,24 +73,21 @@ export default function GlobalFeed({
   onRefreshNews,
   onCategoryChange,
   refreshingNews,
+  layout = "floating",
 }: Props) {
   const [view, setView] = useState<"signals" | "predictions">("signals");
   const [newsFilter, setNewsFilter] = useState<NewsFilter>("ALL");
   const [highImpactOnly, setHighImpactOnly] = useState(false);
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const activeSource = view === "signals" ? source : predictionSource;
-  const activeDegraded = view === "signals" ? degraded : predictionDegraded;
+  const activeView = layout === "terminal" ? "signals" : view;
+  const activeSource = activeView === "signals" ? source : predictionSource;
+  const activeDegraded = activeView === "signals" ? degraded : predictionDegraded;
   const visibleItems = items.filter((item) => {
     if (newsFilter === "ALL") return true;
     return item.feedCategory === newsFilter;
   }).filter((item) => {
     if (!highImpactOnly) return true;
-    const extremeSentiment = item.sentiment !== "NEUTRAL" &&
-      /\b(surge|plunge|crash|collapse|record|historic|shock|soar|crisis|emergency)\b/i.test(item.headline);
+    const extremeSentiment =
+      item.sentiment === "POSITIVE" || item.sentiment === "NEGATIVE";
     return extremeSentiment ||
       (item.relatedCount ?? 0) >= 2 ||
       /\b(crisis|breaking|attack|invasion|war|default|emergency|explosion|assassination|ceasefire)\b/i.test(item.headline);
@@ -156,13 +102,15 @@ export default function GlobalFeed({
         : "BASELINE";
 
   return (
-    <aside className="hud-panel absolute left-3 top-[62px] z-20 flex max-h-[calc(100vh-118px)] w-[min(360px,calc(100vw-24px))] flex-col md:left-5 md:top-[68px] md:w-[346px]">
+    <aside className={layout === "terminal"
+      ? "flex min-h-0 min-w-0 flex-col border-r border-[#1F1F1F] bg-black"
+      : "hud-panel absolute left-3 top-[62px] z-20 flex max-h-[calc(100vh-118px)] w-[min(360px,calc(100vw-24px))] flex-col md:left-5 md:top-[68px] md:w-[346px]"}>
       <div className="flex items-start justify-between border-b border-[#1F1F1F] px-2.5 pb-2 pt-2.5">
         <div>
           <div className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
             <h1 className="text-[11px] font-semibold tracking-[0.15em] text-slate-200">
-              GLOBAL INTELLIGENCE
+              {layout === "terminal" ? "NEWS TERMINAL" : "GLOBAL INTELLIGENCE"}
             </h1>
           </div>
           <p className="mt-1.5 pl-3.5 font-mono text-[8px] tracking-[0.12em] text-slate-500">
@@ -217,12 +165,12 @@ export default function GlobalFeed({
       </section>
 
       <div className="flex items-center border-b border-[#1F1F1F] px-2.5 pt-1.5">
-        {(["signals", "predictions"] as const).map((tab) => (
+        {layout === "floating" && (["signals", "predictions"] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setView(tab)}
             className={`shrink-0 whitespace-nowrap border-b px-1.5 pb-2 font-mono text-[8px] tracking-[0.08em] ${
-              view === tab
+              activeView === tab
                 ? "border-sky-400 text-sky-300"
                 : "border-transparent text-slate-600 hover:text-slate-300"
             }`}
@@ -230,7 +178,7 @@ export default function GlobalFeed({
             {tab === "signals" ? "SIGNALS" : "PREDICTION MARKETS"}
           </button>
         ))}
-        {view === "signals" && (
+        {activeView === "signals" && (
           <label className="ml-auto flex min-w-0 items-center gap-1 pb-1.5 font-mono text-[7px] text-slate-500">
             FILTER:
             <select
@@ -251,7 +199,7 @@ export default function GlobalFeed({
         )}
       </div>
 
-      {view === "signals" && (
+      {activeView === "signals" && (
         <>
           <div className="border-b border-[#1F1F1F] px-2 py-1.5">
             <button
@@ -267,18 +215,11 @@ export default function GlobalFeed({
               HIGH IMPACT ONLY {highImpactOnly ? "●" : ""}
             </button>
           </div>
-          <div className="flex items-center justify-between gap-1 overflow-x-auto border-b border-[#1F1F1F] bg-[#050505] px-2 py-1.5 font-mono text-[7px] tracking-[0.04em]">
-            {upcomingCatalysts(now).map((catalyst) => (
-              <span key={catalyst.label} className="shrink-0 text-amber-200/80">
-                {catalyst.label} IN {countdownLabel(catalyst.date, now)}
-              </span>
-            ))}
-          </div>
         </>
       )}
 
-      <div className="custom-scrollbar overflow-y-auto">
-        {view === "signals"
+      <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
+        {activeView === "signals"
           ? visibleItems.map((item, index) => {
               const selected = selectedId === item.id;
               const sentimentTone =
@@ -388,7 +329,7 @@ export default function GlobalFeed({
                 )}
               </a>
             ))}
-        {view === "signals" && visibleItems.length === 0 && (
+        {activeView === "signals" && visibleItems.length === 0 && (
           <div className="px-3 py-6 text-center font-mono text-[9px] text-slate-500">
             {items.length > 0
               ? "NO SIGNALS MATCH THIS FILTER"
@@ -397,7 +338,7 @@ export default function GlobalFeed({
                 : "NO LIVE STORIES RETURNED"}
           </div>
         )}
-        {view === "predictions" && predictions.length === 0 && (
+        {activeView === "predictions" && predictions.length === 0 && (
           <div className="px-3 py-6 text-center font-mono text-[9px] text-slate-500">
             {predictionDegraded
               ? "PREDICTION MARKETS UNAVAILABLE"
@@ -408,7 +349,7 @@ export default function GlobalFeed({
 
       <div className="flex items-center justify-between px-3 py-2 font-mono text-[8px] tracking-[0.08em] text-slate-600">
         <span>
-          {view === "signals"
+          {activeView === "signals"
             ? `${visibleItems.length} SIGNALS`
             : `${predictions.length} ${predictionDegraded ? "WATCH ITEMS" : "MARKETS"}`}
         </span>

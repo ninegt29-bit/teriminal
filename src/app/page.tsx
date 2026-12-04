@@ -8,6 +8,7 @@ import HeaderBar from "@/components/hud/HeaderBar";
 import IntelligenceDrawer from "@/components/hud/IntelligenceDrawer";
 import MaritimeDrawer from "@/components/hud/MaritimeDrawer";
 import MarketsPanel from "@/components/hud/MarketsPanel";
+import MacroCatalystStrip from "@/components/hud/MacroCatalystStrip";
 import TelemetryBar from "@/components/hud/TelemetryBar";
 import MapViewport from "@/components/map/MapViewport";
 import {
@@ -36,8 +37,10 @@ import type {
   TerminalMode,
   VesselTelemetry,
 } from "@/types/intelligence";
+import type { DashboardTab } from "@/components/hud/HeaderBar";
 
 export default function Home() {
+  const [activeTab, setActiveTab] = useState<DashboardTab>("GLOBE RADAR");
   const [activeLayers, setActiveLayers] = useState<MapLayer[]>([
     "Geopolitics",
     "Maritime",
@@ -449,7 +452,7 @@ export default function Home() {
   }, []);
 
   const handleGlobalSelect = (item: NewsItem) => {
-    setMode("Geopolitics");
+    if (activeTab !== "NEWS TERMINAL") setMode("Geopolitics");
     if (item.location) {
       setFlyToRequest({ center: item.location, zoom: 3.4, pitch: 35 });
     }
@@ -483,6 +486,7 @@ export default function Home() {
     iso3: string,
     center: [number, number],
   ) => {
+    setActiveTab("GLOBE RADAR");
     setMode("Geopolitics");
     void loadCountryIntel(name, iso2, iso3, center);
   };
@@ -518,6 +522,12 @@ export default function Home() {
     }
   };
 
+  const handleTabSelect = (tab: DashboardTab) => {
+    setActiveTab(tab);
+    if (tab === "GLOBE RADAR") setMode("Geopolitics");
+    if (tab === "MARITIME INTEL") setMode("Maritime");
+  };
+
   const handleChokepointSelect = (id: string) => {
     countryRequest.current?.abort();
     const point = chokepointData.find((entry) => entry.id === id);
@@ -538,11 +548,13 @@ export default function Home() {
         quote.name.toLowerCase() === query.toLowerCase(),
     );
     if (instrument || ["CL=F", "BZ=F", "GC=F", "^GSPC", "DX-Y.NYB", "BTC-USD"].includes(query.toUpperCase())) {
+      setActiveTab("MARKETS & MACRO");
       handleModeSelect("Markets");
       return;
     }
 
     const result = await searchLocation(query);
+    setActiveTab(result.kind === "CHOKEPOINT" ? "MARITIME INTEL" : "GLOBE RADAR");
     setProfile(null);
     setProfileNotice(undefined);
     setSelectedBrief(null);
@@ -587,6 +599,7 @@ export default function Home() {
 
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#000000] text-slate-200">
+      {(activeTab === "GLOBE RADAR" || activeTab === "MARITIME INTEL") && <>
       <MapViewport
         onCountrySelect={handleCountrySelect}
         onChokepointSelect={handleChokepointSelect}
@@ -624,15 +637,17 @@ export default function Home() {
           270° / 270° <b>+</b>
         </span>
       </div>
+      </>}
       <HeaderBar
-        mode={mode}
+        activeTab={activeTab}
+        onSelectTab={handleTabSelect}
         airTrafficEnabled={airTrafficEnabled}
         liveFeeds={liveFeedStatuses.filter(Boolean).length}
         feedCount={liveFeedStatuses.length}
         onSelectMode={handleModeSelect}
         onSearch={handleSearch}
       />
-      <GlobalFeed
+      {activeTab === "GLOBE RADAR" && <GlobalFeed
         items={globalBriefs}
         selectedId={selectedGlobalId}
         onSelect={handleGlobalSelect}
@@ -644,13 +659,44 @@ export default function Home() {
         onRefreshNews={() => void refreshGlobalNews()}
         onCategoryChange={(category) => void loadGlobalNewsCategory(category)}
         refreshingNews={globalNewsRefreshing}
-      />
-      {globalNewsNotice && !globalNewsLive && mode === "Geopolitics" && !profile && (
+      />}
+      {activeTab === "NEWS TERMINAL" && (
+        <div className="absolute inset-x-0 bottom-[42px] top-20 z-10 grid min-h-0 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] md:top-12 md:grid-cols-[minmax(280px,40%)_minmax(0,1fr)] md:grid-rows-1">
+          <GlobalFeed
+            items={globalBriefs}
+            selectedId={selectedGlobalId}
+            onSelect={(item) => {
+              setSelectedGlobalId(item.id);
+              setSelectedBrief(item);
+            }}
+            predictions={predictions}
+            source={globalNewsSource}
+            degraded={!globalNewsLive}
+            predictionSource={predictionSource}
+            predictionDegraded={!predictionLive}
+            onRefreshNews={() => void refreshGlobalNews()}
+            onCategoryChange={(category) => void loadGlobalNewsCategory(category)}
+            refreshingNews={globalNewsRefreshing}
+            layout="terminal"
+          />
+          <IntelligenceDrawer
+            profile={null}
+            items={globalBriefs}
+            selectedBrief={selectedBrief}
+            source={globalNewsSource}
+            degraded={!globalNewsLive}
+            onSelectBrief={setSelectedBrief}
+            onClose={() => setSelectedBrief(null)}
+            layout="terminal"
+          />
+        </div>
+      )}
+      {activeTab === "GLOBE RADAR" && globalNewsNotice && !globalNewsLive && mode === "Geopolitics" && !profile && (
         <div className="absolute bottom-12 left-3 z-10 max-w-[340px] border border-amber-400/20 bg-[#050505]/95 px-2.5 py-1.5 font-mono text-[8px] text-amber-200/80 md:left-5">
           {globalNewsNotice}
         </div>
       )}
-      {mode === "Geopolitics" && (
+      {activeTab === "GLOBE RADAR" && mode === "Geopolitics" && (
         <IntelligenceDrawer
           profile={profile}
           profileNotice={profileNotice}
@@ -669,7 +715,7 @@ export default function Home() {
           }}
         />
       )}
-      {mode === "Maritime" && selectedChokepoint && (
+      {activeTab === "GLOBE RADAR" && mode === "Maritime" && selectedChokepoint && (
         <MaritimeDrawer
           chokepoints={chokepointData}
           selected={selectedChokepoint}
@@ -693,7 +739,7 @@ export default function Home() {
           onClose={() => setMode("Geopolitics")}
         />
       )}
-      {mode === "Markets" && (
+      {activeTab === "GLOBE RADAR" && mode === "Markets" && (
         <MarketsPanel
           quotes={quotes}
           source={marketSource}
@@ -702,7 +748,44 @@ export default function Home() {
           onClose={() => setMode("Geopolitics")}
         />
       )}
-      {mode === "Air Traffic" && (
+      {activeTab === "MARKETS & MACRO" && (
+        <section className="absolute inset-x-4 bottom-[50px] top-[60px] z-10 flex min-h-0 flex-col gap-3 md:inset-x-8 md:top-[68px]">
+          <MacroCatalystStrip />
+          <MarketsPanel
+            quotes={quotes}
+            source={marketSource}
+            live={marketLive}
+            notice={marketNotice}
+            onClose={() => setActiveTab("GLOBE RADAR")}
+            layout="dashboard"
+            predictions={predictions}
+            predictionSource={predictionSource}
+          />
+          {predictionNotice && <p className="font-mono text-[8px] text-amber-200/80">{predictionNotice}</p>}
+        </section>
+      )}
+      {activeTab === "MARITIME INTEL" && selectedChokepoint && (
+        <section className="absolute inset-x-4 bottom-[50px] top-[60px] z-10 min-h-0 md:inset-x-auto md:right-5 md:top-[68px] md:w-[390px]">
+          <MaritimeDrawer
+            chokepoints={chokepointData}
+            selected={selectedChokepoint}
+            vesselCount={vessels.length}
+            live={maritimeLive}
+            notice={maritimeNotice}
+            news={maritimeNews}
+            newsLive={maritimeNewsLive}
+            newsNotice={maritimeNewsNotice}
+            onSelect={(id) => {
+              const point = chokepointData.find((entry) => entry.id === id);
+              setSelectedChokepointId(id);
+              if (point) setFlyToRequest({ center: point.coordinates, zoom: 6.5, pitch: 45 });
+            }}
+            onClose={() => setActiveTab("GLOBE RADAR")}
+            layout="dashboard"
+          />
+        </section>
+      )}
+      {activeTab === "GLOBE RADAR" && mode === "Air Traffic" && (
         <AirTrafficPanel
           flights={flights}
           live={flightLive}
@@ -713,7 +796,7 @@ export default function Home() {
           onClose={() => setMode("Geopolitics")}
         />
       )}
-      {predictionNotice && mode === "Markets" && (
+      {activeTab === "GLOBE RADAR" && predictionNotice && mode === "Markets" && (
         <div className="absolute bottom-12 left-3 z-10 max-w-[340px] border border-amber-400/20 bg-[#050505]/95 px-2.5 py-1.5 font-mono text-[8px] text-amber-200/80 md:left-5">
           {predictionNotice}
         </div>
@@ -723,10 +806,12 @@ export default function Home() {
         longitude={cursor?.longitude ?? null}
         quotes={quotes}
       />
-      <div className="pointer-events-none absolute bottom-12 right-5 z-10 hidden items-center gap-1.5 font-mono text-[8px] tracking-[0.1em] text-slate-500 xl:flex">
-        <Layers2 size={12} />
-        {activeLayers.length.toString().padStart(2, "0")} LAYERS ACTIVE
-      </div>
+      {activeTab === "GLOBE RADAR" && (
+        <div className="pointer-events-none absolute bottom-12 right-5 z-10 hidden items-center gap-1.5 font-mono text-[8px] tracking-[0.1em] text-slate-500 xl:flex">
+          <Layers2 size={12} />
+          {activeLayers.length.toString().padStart(2, "0")} LAYERS ACTIVE
+        </div>
+      )}
     </main>
   );
 }

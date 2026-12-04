@@ -14,6 +14,7 @@ type Props = {
   newsNotice?: string;
   onSelect: (id: string) => void;
   onClose: () => void;
+  layout?: "drawer" | "dashboard";
 };
 
 const vesselCategories = [
@@ -34,6 +35,7 @@ export default function MaritimeDrawer({
   newsNotice,
   onSelect,
   onClose,
+  layout = "drawer",
 }: Props) {
   const adverseHeadlineCount = news.filter(
     (item) => item.sentiment === "NEGATIVE",
@@ -54,7 +56,9 @@ export default function MaritimeDrawer({
         ? "text-amber-300 border-amber-400/30 bg-[#050505]"
         : "text-emerald-300 border-emerald-400/25 bg-[#050505]";
   return (
-    <aside className="hud-panel absolute bottom-[50px] right-3 top-[62px] z-20 flex w-[min(390px,calc(100vw-24px))] flex-col md:bottom-[52px] md:right-5 md:top-[68px] md:w-[370px]">
+    <aside className={layout === "dashboard"
+      ? "flex min-h-0 min-w-0 flex-col border border-[#1F1F1F] bg-black"
+      : "hud-panel absolute bottom-[50px] right-3 top-[62px] z-20 flex w-[min(390px,calc(100vw-24px))] flex-col md:bottom-[52px] md:right-5 md:top-[68px] md:w-[370px]"}>
       <div className="flex items-start justify-between border-b border-[#1F1F1F] px-3 py-2.5">
         <div>
           <div className="flex items-center gap-1.5 font-mono text-[8px] tracking-[0.15em] text-amber-300">
@@ -68,13 +72,13 @@ export default function MaritimeDrawer({
             {selected.region}
           </div>
         </div>
-        <button
+        {layout === "drawer" && <button
           onClick={onClose}
           aria-label="Close maritime panel"
           className="grid h-7 w-7 place-items-center border border-[#1F1F1F] text-slate-400 hover:text-white"
         >
           <X size={14} />
-        </button>
+        </button>}
       </div>
 
       <div className="custom-scrollbar flex-1 overflow-y-auto">

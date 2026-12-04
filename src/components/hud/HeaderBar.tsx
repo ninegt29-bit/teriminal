@@ -10,14 +10,22 @@ import {
 } from "lucide-react";
 import type { TerminalMode } from "@/types/intelligence";
 
-const modes: TerminalMode[] = [
-  "Geopolitics",
-  "Maritime",
-  "Markets",
+export type DashboardTab =
+  | "GLOBE RADAR"
+  | "MARKETS & MACRO"
+  | "MARITIME INTEL"
+  | "NEWS TERMINAL";
+
+const tabs: DashboardTab[] = [
+  "GLOBE RADAR",
+  "MARKETS & MACRO",
+  "MARITIME INTEL",
+  "NEWS TERMINAL",
 ];
 
 type Props = {
-  mode: TerminalMode;
+  activeTab: DashboardTab;
+  onSelectTab: (tab: DashboardTab) => void;
   airTrafficEnabled: boolean;
   liveFeeds: number;
   feedCount: number;
@@ -26,7 +34,8 @@ type Props = {
 };
 
 export default function HeaderBar({
-  mode,
+  activeTab,
+  onSelectTab,
   airTrafficEnabled,
   liveFeeds,
   feedCount,
@@ -131,26 +140,22 @@ export default function HeaderBar({
         )}
       </form>
 
-      <nav className="absolute left-[67%] hidden -translate-x-1/2 items-center gap-0.5 xl:flex">
-        {modes.map((layer) => {
-          const active = mode === layer;
+      <nav className="absolute left-0 top-12 flex w-full justify-start gap-0.5 overflow-x-auto border-b border-[#1F1F1F] bg-black px-1 py-1 sm:justify-center lg:left-[62%] lg:top-1/2 lg:w-auto lg:-translate-x-1/2 lg:-translate-y-1/2 lg:border-0 lg:bg-transparent">
+        {tabs.map((tab) => {
+          const active = activeTab === tab;
           return (
             <button
-              key={layer}
-              onClick={() => onSelectMode(layer)}
-              className={`flex h-7 items-center gap-1 border px-1.5 font-mono text-[8px] uppercase tracking-[0.04em] transition 2xl:px-2 ${
+              key={tab}
+              onClick={() => onSelectTab(tab)}
+              className={`flex h-7 shrink-0 items-center gap-1 border px-1 font-mono text-[6px] uppercase tracking-[0.02em] transition sm:px-1.5 sm:text-[7px] 2xl:px-2 ${
                 active
                   ? "border-sky-400/35 bg-[#050505] text-sky-200"
                   : "border-transparent text-slate-500 hover:border-[#1F1F1F] hover:text-slate-300"
               }`}
               aria-pressed={active}
             >
-              <Layers3 size={10} />
-              {layer === "Maritime"
-                ? "MARITIME CHOKEPOINTS"
-                : layer === "Geopolitics"
-                  ? "GEOPOLITICS"
-                  : "MARKETS"}
+              <Layers3 size={10} className="hidden sm:block" />
+              <span className="whitespace-nowrap">{tab}</span>
               <span className={`h-1 w-1 rounded-full ${active ? "bg-sky-400" : "bg-slate-700"}`} />
             </button>
           );
@@ -158,7 +163,7 @@ export default function HeaderBar({
       </nav>
 
       <div className="flex items-center gap-2 md:gap-4">
-        <button
+        {activeTab === "GLOBE RADAR" && <button
           onClick={() => onSelectMode("Air Traffic")}
           className={`flex h-7 items-center gap-1 border px-1.5 font-mono text-[8px] uppercase tracking-[0.04em] ${
             airTrafficEnabled
@@ -173,7 +178,7 @@ export default function HeaderBar({
               airTrafficEnabled ? "bg-sky-400" : "bg-slate-700"
             }`}
           />
-        </button>
+        </button>}
         <form onSubmit={submitSearch} className="flex h-7 w-[min(34vw,200px)] items-center border border-[#1F1F1F] bg-[#050505]/95 px-2 md:hidden">
           <Search size={12} className="mr-1.5 shrink-0 text-slate-500" />
           <input

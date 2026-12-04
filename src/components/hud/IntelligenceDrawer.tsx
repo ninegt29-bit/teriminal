@@ -14,6 +14,7 @@ type Props = {
   profileNotice?: string;
   onSelectBrief: (item: NewsItem) => void;
   onClose: () => void;
+  layout?: "drawer" | "terminal";
 };
 
 const riskTone: Record<CountryProfile["risk"], string> = {
@@ -47,6 +48,7 @@ export default function IntelligenceDrawer({
   profileNotice,
   onSelectBrief,
   onClose,
+  layout = "drawer",
 }: Props) {
   const [articleParagraphs, setArticleParagraphs] = useState<string[] | null>(null);
   const [articleLoading, setArticleLoading] = useState(false);
@@ -84,6 +86,54 @@ export default function IntelligenceDrawer({
       });
     return () => controller.abort();
   }, [selectedBrief?.id, selectedBrief?.url]);
+
+  if (layout === "terminal") {
+    return (
+      <aside className="flex min-h-0 min-w-0 flex-col bg-black">
+        <div className="border-b border-[#1F1F1F] px-4 py-3">
+          <div className="font-mono text-[8px] tracking-[0.16em] text-sky-300">FULL ARTICLE READER</div>
+          <h2 className="mt-1 text-[14px] font-medium text-slate-100">
+            {selectedBrief?.headline ?? "SELECT A STORY TO READ"}
+          </h2>
+          {selectedBrief && (
+            <div className="mt-1 font-mono text-[8px] text-slate-600">
+              {selectedBrief.publishedAt} / {selectedBrief.source}
+            </div>
+          )}
+        </div>
+        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          {selectedBrief ? (
+            <>
+              {articleLoading && <p className="font-mono text-[9px] text-sky-300">RETRIEVING FULL ARTICLE…</p>}
+              {articleError && <p className="mb-3 font-mono text-[9px] text-amber-300">FULL TEXT UNAVAILABLE: {articleError}</p>}
+              <article className="max-w-3xl space-y-5 text-[14px] leading-[1.9] text-slate-300">
+                {articleParagraphs?.length
+                  ? articleParagraphs.map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 24)}`}>{cleanSummaryText(paragraph)}</p>)
+                  : <p>{cleanSummaryText((selectedBrief.article || selectedBrief.summary).replace(/^RSS excerpt:\s*/i, ""))}</p>}
+              </article>
+              {Boolean(selectedBrief.relatedSources?.length) && (
+                <section className="mt-6 max-w-3xl border-t border-[#1F1F1F] pt-3">
+                  <h3 className="mb-2 font-mono text-[8px] tracking-[0.12em] text-slate-500">RELATED SOURCES</h3>
+                  {selectedBrief.relatedSources?.map((related, index) => (
+                    <a key={`${related.source}-${related.url ?? index}`} href={related.url} target="_blank" rel="noreferrer" className="block border-b border-[#1F1F1F] py-2 text-[10px] text-slate-300 hover:text-white">
+                      <span className="font-mono text-sky-300">{related.source}</span> / {related.headline}
+                    </a>
+                  ))}
+                </section>
+              )}
+              {selectedBrief.url && (
+                <a href={selectedBrief.url} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-1.5 font-mono text-[9px] tracking-[0.1em] text-sky-300 hover:text-sky-100">
+                  OPEN SOURCE ARTICLE <ArrowUpRight size={11} />
+                </a>
+              )}
+            </>
+          ) : (
+            <p className="font-mono text-[9px] text-slate-600">SELECT A NEWS STORY TO LOAD ITS ARTICLE ON DEMAND.</p>
+          )}
+        </div>
+      </aside>
+    );
+  }
 
   if (!profile) return null;
   const isReferenceProfile = profile.source?.includes("LOCAL REFERENCE") ?? false;
