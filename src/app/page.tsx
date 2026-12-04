@@ -30,6 +30,7 @@ import type {
   FlyToRequest,
   MapLayer,
   MarketQuote,
+  NewsFeedCategory,
   NewsItem,
   PredictionMarket,
   TerminalMode,
@@ -85,6 +86,7 @@ export default function Home() {
   const [flightNotice, setFlightNotice] = useState<string>();
   const countryRequest = useRef<AbortController | null>(null);
   const globalNewsRefreshRequest = useRef<AbortController | null>(null);
+  const globalNewsCategory = useRef<NewsFeedCategory | "ALL">("ALL");
 
   const selectedChokepoint = useMemo(
     () =>
@@ -101,7 +103,13 @@ export default function Home() {
     globalNewsRefreshRequest.current = controller;
     setGlobalNewsRefreshing(true);
     try {
-      const data = await getNewsFeed(undefined, controller.signal, undefined, true);
+      const data = await getNewsFeed(
+        undefined,
+        controller.signal,
+        undefined,
+        true,
+        globalNewsCategory.current === "ALL" ? undefined : globalNewsCategory.current,
+      );
       setGlobalBriefs(data.items);
       setGlobalNewsSource(data.source);
       setGlobalNewsLive(data.live);
@@ -111,6 +119,41 @@ export default function Home() {
       setGlobalNewsLive(false);
       setGlobalNewsNotice(
         error instanceof Error ? error.message : "Unable to refresh global news.",
+      );
+    } finally {
+      if (globalNewsRefreshRequest.current === controller) {
+        globalNewsRefreshRequest.current = null;
+        setGlobalNewsRefreshing(false);
+      }
+    }
+  }, []);
+
+  const loadGlobalNewsCategory = useCallback(async (
+    category: NewsFeedCategory | "ALL",
+  ) => {
+    globalNewsCategory.current = category;
+    globalNewsRefreshRequest.current?.abort();
+    const controller = new AbortController();
+    globalNewsRefreshRequest.current = controller;
+    setGlobalNewsRefreshing(true);
+    try {
+      const data = await getNewsFeed(
+        undefined,
+        controller.signal,
+        undefined,
+        false,
+        category === "ALL" ? undefined : category,
+      );
+      setGlobalBriefs(data.items);
+      setGlobalNewsSource(data.source);
+      setGlobalNewsLive(data.live);
+      setGlobalNewsNotice(data.notice);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setGlobalBriefs([]);
+      setGlobalNewsLive(false);
+      setGlobalNewsNotice(
+        error instanceof Error ? error.message : "Unable to load this news category.",
       );
     } finally {
       if (globalNewsRefreshRequest.current === controller) {
@@ -142,15 +185,24 @@ export default function Home() {
     };
 
     const loadFeeds = () => {
+      const requestedCategory = globalNewsCategory.current;
       void refresh(
-        (signal) => getNewsFeed(undefined, signal),
+        (signal) => getNewsFeed(
+          undefined,
+          signal,
+          undefined,
+          false,
+          requestedCategory === "ALL" ? undefined : requestedCategory,
+        ),
         (data) => {
+          if (globalNewsCategory.current !== requestedCategory) return;
           setGlobalBriefs(data.items);
           setGlobalNewsSource(data.source);
           setGlobalNewsLive(data.live);
           setGlobalNewsNotice(data.notice);
         },
         (error) => {
+          if (globalNewsCategory.current !== requestedCategory) return;
           setGlobalBriefs([]);
           setGlobalNewsSource("UNAVAILABLE");
           setGlobalNewsLive(false);
@@ -590,6 +642,7 @@ export default function Home() {
         predictionSource={predictionSource}
         predictionDegraded={!predictionLive}
         onRefreshNews={() => void refreshGlobalNews()}
+        onCategoryChange={(category) => void loadGlobalNewsCategory(category)}
         refreshingNews={globalNewsRefreshing}
       />
       {globalNewsNotice && !globalNewsLive && mode === "Geopolitics" && !profile && (

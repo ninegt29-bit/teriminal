@@ -12,6 +12,14 @@ export type NewsItem = {
     | "DIPLOMACY"
     | "GEOPOLITICS"
     | "COMMODITIES";
+  feedCategory?: NewsFeedCategory;
+  impactAssets?: string[];
+  relatedCount?: number;
+  relatedSources?: Array<{
+    headline: string;
+    source: string;
+    url?: string;
+  }>;
   publishedAt: string;
   publishedTimestamp?: number;
   location: [number, number] | null;
@@ -22,6 +30,18 @@ export type NewsItem = {
   source: string;
   sentiment?: "POSITIVE" | "NEUTRAL" | "NEGATIVE";
 };
+
+export type NewsFeedCategory =
+  | "GEOPOLITICS"
+  | "CENTRAL BANKS"
+  | "CPI & INFLATION"
+  | "GDP & LABOR"
+  | "OIL & ENERGY"
+  | "GOLD & METALS"
+  | "EQUITIES"
+  | "FX & CURRENCIES"
+  | "CRYPTO"
+  | "MARITIME";
 
 export type MapLayer =
   | "Geopolitics"

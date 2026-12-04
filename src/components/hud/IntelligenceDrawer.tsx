@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Activity, ArrowUpRight, ChevronRight, X } from "lucide-react";
 import type { CountryProfile, NewsItem } from "@/types/intelligence";
 
@@ -34,6 +35,43 @@ export default function IntelligenceDrawer({
   onSelectBrief,
   onClose,
 }: Props) {
+  const [articleParagraphs, setArticleParagraphs] = useState<string[] | null>(null);
+  const [articleLoading, setArticleLoading] = useState(false);
+  const [articleError, setArticleError] = useState<string>();
+
+  useEffect(() => {
+    if (!selectedBrief?.url) {
+      setArticleParagraphs(null);
+      setArticleLoading(false);
+      setArticleError(undefined);
+      return;
+    }
+    const controller = new AbortController();
+    setArticleParagraphs(null);
+    setArticleLoading(true);
+    setArticleError(undefined);
+    const endpoint = new URL("/api/article", window.location.origin);
+    endpoint.searchParams.set("url", selectedBrief.url);
+    void fetch(endpoint, { signal: controller.signal })
+      .then(async (response) => {
+        const data = (await response.json()) as {
+          paragraphs?: string[];
+          error?: string;
+        };
+        if (!response.ok) throw new Error(data.error ?? `Article request failed (${response.status}).`);
+        if (!Array.isArray(data.paragraphs)) throw new Error("Article response did not contain paragraphs.");
+        setArticleParagraphs(data.paragraphs);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setArticleError(error instanceof Error ? error.message : "Unable to load full article.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setArticleLoading(false);
+      });
+    return () => controller.abort();
+  }, [selectedBrief?.id, selectedBrief?.url]);
+
   if (!profile) return null;
   const isReferenceProfile = profile.source?.includes("LOCAL REFERENCE") ?? false;
   const isProfileGap = profile.source === "PROFILE DATA GAP";
@@ -138,9 +176,53 @@ export default function IntelligenceDrawer({
             <div className="mt-2 font-mono text-[8px] tracking-[0.08em] text-slate-600">
               {selectedBrief.publishedAt} <span className="px-1.5">/</span> SOURCE: {selectedBrief.source}
             </div>
-            <p className="mt-3 text-[10px] leading-[1.8] text-slate-400">
-              {selectedBrief.article}
-            </p>
+            <div className="mt-3 space-y-2 text-[10px] leading-[1.8] text-slate-400">
+              {articleLoading && (
+                <p className="font-mono text-[8px] text-sky-300">RETRIEVING FULL ARTICLE…</p>
+              )}
+              {articleError && (
+                <p className="font-mono text-[8px] text-amber-300">
+                  FULL TEXT UNAVAILABLE: {articleError}
+                </p>
+              )}
+              {articleParagraphs && articleParagraphs.length > 0
+                ? articleParagraphs.map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 24)}`}>{paragraph}</p>)
+                : <p>{selectedBrief.article}</p>}
+              {articleParagraphs?.length === 0 && (
+                <p className="font-mono text-[8px] text-amber-300">
+                  NO PUBLIC ARTICLE TEXT FOUND; THE SOURCE MAY REQUIRE A SUBSCRIPTION.
+                </p>
+              )}
+            </div>
+            {Boolean(selectedBrief.impactAssets?.length) && (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {selectedBrief.impactAssets?.map((asset) => (
+                  <span key={asset} className="border border-sky-400/20 bg-sky-400/[0.04] px-1.5 py-0.5 font-mono text-[7px] text-sky-200">
+                    {asset}
+                  </span>
+                ))}
+              </div>
+            )}
+            {Boolean(selectedBrief.relatedSources?.length) && (
+              <div className="mt-3 border-t border-slate-800/70 pt-2">
+                <div className="mb-1.5 font-mono text-[8px] tracking-[0.1em] text-slate-500">
+                  RELATED SOURCES <span className="text-slate-700">/</span> {selectedBrief.relatedCount ?? 0}
+                </div>
+                <div className="space-y-1.5">
+                  {selectedBrief.relatedSources?.map((related, index) => (
+                    <div key={`${related.source}-${related.url ?? index}`} className="text-[9px] leading-[1.5] text-slate-400">
+                      <span className="font-mono text-[8px] text-sky-300">{related.source}</span>
+                      <span className="text-slate-600"> / </span>
+                      {related.url ? (
+                        <a href={related.url} target="_blank" rel="noreferrer" className="hover:text-white">
+                          {related.headline}
+                        </a>
+                      ) : related.headline}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="mt-3 border-l border-amber-400/50 bg-amber-400/[0.045] px-3 py-2.5">
               <div className="font-mono text-[8px] tracking-[0.12em] text-amber-300">
                 IMPACT ASSESSMENT

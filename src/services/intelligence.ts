@@ -1,4 +1,8 @@
-import type { CountryProfile, NewsItem } from "@/types/intelligence";
+import type {
+  CountryProfile,
+  NewsFeedCategory,
+  NewsItem,
+} from "@/types/intelligence";
 
 const categoryRules: Array<{
   category: NewsItem["category"];
@@ -82,6 +86,7 @@ export function classifyHeadline(
 type LiveNewsRequest = {
   country?: string;
   topic?: string;
+  category?: NewsFeedCategory;
   refresh?: boolean;
 };
 
@@ -120,17 +125,17 @@ const globalNewsStreams: Array<{
   {
     pillar: "GEOPOLITICS",
     query:
-      "geopolitics OR sanctions OR tariffs OR military conflict OR Strait of Hormuz when:1d",
+      "geopolitics OR sanctions OR tariffs OR military conflict OR Strait of Hormuz OR Red Sea OR shipping when:1d",
   },
   {
     pillar: "COMMODITIES",
     query:
-      "(Brent crude OR WTI oil OR gold price OR Bitcoin OR S&P 500) AND (surge OR drop OR rally OR why OR falls OR rises) when:1d",
+      "(Brent crude OR WTI oil OR gold price OR silver OR Bitcoin OR crypto OR S&P 500 OR Nasdaq OR dollar OR yen) when:1d",
   },
   {
     pillar: "MACRO",
     query:
-      "(CPI OR PPI OR inflation OR GDP OR Federal Reserve OR interest rates OR payrolls) when:2d",
+      "(CPI OR PPI OR inflation OR GDP OR Federal Reserve OR interest rates OR payrolls OR jobs report OR central bank OR Treasury) when:2d",
   },
   {
     pillar: "MARITIME",
@@ -138,6 +143,18 @@ const globalNewsStreams: Array<{
       "(shipping OR supply chain OR Strait of Malacca OR Red Sea OR Suez Canal) when:2d",
   },
 ];
+const categoryQueries: Record<NewsFeedCategory, string> = {
+  GEOPOLITICS: "(geopolitics OR sanctions OR tariffs OR conflict OR war) when:1d",
+  "CENTRAL BANKS": "(FOMC OR central bank OR Federal Reserve OR Powell OR interest rates OR Treasury) when:2d",
+  "CPI & INFLATION": "(CPI OR PPI OR inflation OR consumer prices) when:2d",
+  "GDP & LABOR": "(GDP OR payrolls OR jobs report OR unemployment OR labor market) when:2d",
+  "OIL & ENERGY": "(Brent OR WTI OR OPEC OR crude oil OR energy) when:1d",
+  "GOLD & METALS": "(gold OR silver OR bullion OR precious metals) when:1d",
+  EQUITIES: "(Nasdaq OR S&P 500 OR Dow Jones OR equities OR stocks) when:1d",
+  "FX & CURRENCIES": "(foreign exchange OR dollar OR euro OR yen OR currency markets) when:1d",
+  CRYPTO: "(Bitcoin OR cryptocurrency OR Ethereum OR crypto markets) when:1d",
+  MARITIME: "(shipping OR tanker OR Strait of Hormuz OR Malacca OR Suez OR Red Sea) when:2d",
+};
 const countryAliases: Record<string, string[]> = {
   "united states": ["u s", "usa", "america", "washington", "white house"],
   "united kingdom": ["uk", "britain", "british", "london"],
@@ -199,6 +216,68 @@ function cleanXmlText(value: string) {
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function classifyFeedCategory(text: string): NewsFeedCategory {
+  if (/shipping|maritime|tanker|strait|suez|malacca|red sea|port|vessel/i.test(text)) return "MARITIME";
+  if (/cpi|ppi|inflation|consumer prices|producer prices/i.test(text)) return "CPI & INFLATION";
+  if (/gdp|payroll|employment|unemployment|jobs report|labor market|labour market/i.test(text)) return "GDP & LABOR";
+  if (/opec|brent|wti|crude|oil|natural gas|lng|energy/i.test(text)) return "OIL & ENERGY";
+  if (/gold|silver|bullion|precious metals/i.test(text)) return "GOLD & METALS";
+  if (/bitcoin|crypto|cryptocurrency|ethereum/i.test(text)) return "CRYPTO";
+  if (/fx|forex|currency|currencies|dollar|euro|yen|exchange rate/i.test(text)) return "FX & CURRENCIES";
+  if (/nasdaq|s&p|dow|equities|stocks|shares|wall street/i.test(text)) return "EQUITIES";
+  if (/fomc|federal reserve|central bank|powell|interest rates|treasury|ecb|bank of japan/i.test(text)) return "CENTRAL BANKS";
+  return "GEOPOLITICS";
+}
+
+function detectImpactAssets(text: string) {
+  const assets: string[] = [];
+  if (/\b(hormuz|opec|tanker|brent|wti|oil)\b/i.test(text)) assets.push("BRENT / WTI");
+  if (/\b(fomc|cpi|ppi|powell|fed|rates|treasury)\b/i.test(text)) assets.push("DXY / UST10Y / BTC");
+  if (/\b(gold|silver|bullion)\b/i.test(text)) assets.push("XAU / XAG");
+  if (/\b(tariff|china|nasdaq|s&p|dow)\b/i.test(text)) assets.push("SPX / NDX");
+  if (/\b(malacca|suez|shipping|red sea)\b/i.test(text)) assets.push("FREIGHT / BDRY");
+  return assets;
+}
+
+const headlineStopWords = new Set([
+  "about", "after", "amid", "among", "and", "are", "for", "from", "has",
+  "have", "into", "its", "over", "says", "that", "the", "their", "this",
+  "under", "was", "with", "will",
+]);
+
+function headlineKeywords(headline: string) {
+  return new Set(
+    normalizeText(headline)
+      .split(" ")
+      .filter((word) => word.length > 2 && !headlineStopWords.has(word)),
+  );
+}
+
+function clusterNewsStories(items: NewsItem[]): NewsItem[] {
+  const clusters: NewsItem[][] = [];
+  for (const item of items) {
+    const keywords = headlineKeywords(item.headline);
+    const cluster = clusters.find((candidate) => {
+      const otherKeywords = headlineKeywords(candidate[0].headline);
+      const union = new Set([...keywords, ...otherKeywords]);
+      if (union.size === 0) return false;
+      const intersection = [...keywords].filter((word) => otherKeywords.has(word)).length;
+      return intersection / union.size >= 0.6;
+    });
+    if (cluster) cluster.push(item);
+    else clusters.push([item]);
+  }
+  return clusters.map(([primary, ...related]) => ({
+    ...primary,
+    relatedCount: related.length,
+    relatedSources: related.map((item) => ({
+      headline: item.headline,
+      source: item.source,
+      url: item.url,
+    })),
+  }));
 }
 
 function xmlTag(block: string, tag: string) {
@@ -273,6 +352,8 @@ function parseRss(
     const rawPublishedAt = xmlTag(block, "pubDate");
     const publishedTimestamp = Date.parse(rawPublishedAt);
     const classification = classifyHeadline(headline);
+    const feedCategory = classifyFeedCategory(`${headline} ${excerpt}`);
+    const impactAssets = detectImpactAssets(`${headline} ${excerpt}`);
     const matchedLocation = request.country
       ? undefined
       : headlineLocations.find(({ pattern }) => pattern.test(headline));
@@ -289,6 +370,10 @@ function parseRss(
         "Global Intelligence",
       iso2: matchedLocation?.iso2 ?? "",
       ...classification,
+      feedCategory,
+      impactAssets,
+      relatedCount: 0,
+      relatedSources: [],
       publishedAt: formatPublishedAt(rawPublishedAt),
       publishedTimestamp: Number.isFinite(publishedTimestamp)
         ? publishedTimestamp
@@ -380,13 +465,12 @@ function rememberLiveResult(
   source: string,
   limit = 12,
 ): LiveNewsResult {
+  const clusteredItems = clusterNewsStories([...items].sort(
+    (left, right) =>
+      (right.publishedTimestamp ?? 0) - (left.publishedTimestamp ?? 0),
+  ));
   const result: LiveNewsResult = {
-    items: [...items]
-      .sort(
-        (left, right) =>
-          (right.publishedTimestamp ?? 0) - (left.publishedTimestamp ?? 0),
-      )
-      .slice(0, limit),
+    items: clusteredItems.slice(0, limit),
     source,
     live: items.length > 0,
     updatedAt: new Date().toISOString(),
@@ -406,17 +490,46 @@ export async function searchLiveNews(
   const normalizedRequest = {
     country: request.country?.trim().slice(0, 100),
     topic: request.topic?.trim().slice(0, 100),
+    category: request.category,
   };
   const key = normalizedRequest.country
     ? `country:${normalizedRequest.country.toLowerCase()}`
     : normalizedRequest.topic
       ? `topic:${normalizedRequest.topic.toLowerCase()}`
+      : normalizedRequest.category
+        ? `category:${normalizedRequest.category}`
       : "global";
   const cached = getNewsCache().get(key);
   if (!request.refresh && cached && cached.expiresAt > Date.now()) {
     return cached.result;
   }
   if (cached) getNewsCache().delete(key);
+
+  if (!normalizedRequest.country && !normalizedRequest.topic && normalizedRequest.category) {
+    const provider: RssProvider = {
+      name: `GOOGLE NEWS // ${normalizedRequest.category}`,
+      url: googleNewsSearchUrl(categoryQueries[normalizedRequest.category]),
+    };
+    try {
+      const items = await fetchRss(provider, normalizedRequest, false);
+      return rememberLiveResult(
+        key,
+        items.filter((item) => item.feedCategory === normalizedRequest.category),
+        provider.name,
+        30,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Category news stream is unavailable.";
+      console.warn(`Google News ${normalizedRequest.category} stream failed.`, error);
+      return {
+        items: [],
+        source: provider.name,
+        live: false,
+        notice: message,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+  }
 
   if (!normalizedRequest.country && !normalizedRequest.topic) {
     const streamResults = await Promise.allSettled(
@@ -429,6 +542,8 @@ export async function searchLiveNews(
         return items.map((item) => ({
           ...item,
           classification: classifyNewsPillar(item.headline, stream.pillar),
+          feedCategory: classifyFeedCategory(`${item.headline} ${item.summary}`),
+          impactAssets: detectImpactAssets(`${item.headline} ${item.summary}`),
         }));
       }),
     );

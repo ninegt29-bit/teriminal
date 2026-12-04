@@ -4,6 +4,7 @@ import type {
   CountryProfile,
   MaritimeResponse,
   MarketsResponse,
+  NewsFeedCategory,
   PredictionsResponse,
   SearchLocation,
 } from "@/types/intelligence";
@@ -27,11 +28,13 @@ export function getNewsFeed(
   signal?: AbortSignal,
   topic?: string,
   refresh = false,
+  category?: NewsFeedCategory,
 ): Promise<FeedResponse> {
   const url = new URL("/api/news", window.location.origin);
   if (country) url.searchParams.set("country", country);
   if (topic) url.searchParams.set("topic", topic);
   if (refresh) url.searchParams.set("refresh", "1");
+  if (category) url.searchParams.set("category", category);
   return getJSON<FeedResponse>(url.toString(), signal);
 }
 
