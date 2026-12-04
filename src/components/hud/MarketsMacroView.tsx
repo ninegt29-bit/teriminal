@@ -139,14 +139,14 @@ export default function MarketsMacroView({
           </div>
         </section>
 
-        <aside className="col-span-12 min-w-0 border border-[#1F1F1F] lg:col-span-4">
+        <aside className="col-span-12 min-w-0 border border-[#1F1F1F] lg:sticky lg:top-0 lg:col-span-4 lg:flex lg:max-h-[calc(100vh-8rem)] lg:flex-col lg:overflow-hidden">
           <header className="border-b border-[#1F1F1F] bg-[#050505] px-3 py-3">
             <p className="font-mono text-[8px] tracking-[0.15em] text-violet-300">POLYMARKET // ACTIVE EVENTS</p>
             <h2 className="mt-1 text-[14px] font-medium text-slate-100">PREDICTION MARKETS</h2>
             <p className="mt-1 font-mono text-[7px] text-slate-600">{predictionSource}</p>
           </header>
           {predictionNotice && <p className="border-b border-amber-400/20 px-3 py-2 font-mono text-[8px] text-amber-200/80">{predictionNotice}</p>}
-          <div className="divide-y divide-[#1F1F1F]">
+          <div className="divide-y divide-[#1F1F1F] lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
             {polymarketPredictions.map((prediction) => {
               const yesPercent = prediction.yes === null ? null : Math.max(0, Math.min(100, prediction.yes * 100));
               return (

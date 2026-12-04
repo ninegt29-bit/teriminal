@@ -997,7 +997,7 @@ export default function MapCanvas({
         <div
           role="group"
           aria-label="Vessel marker color legend"
-          className="absolute right-3 top-14 z-10 grid grid-cols-2 gap-x-3 gap-y-1 border border-[#1F1F1F] bg-[#050505]/95 px-2.5 py-2 font-mono text-[7px] tracking-[0.04em] text-slate-300 shadow-lg lg:right-[390px]"
+          className="absolute right-3 top-28 z-10 grid grid-cols-2 gap-x-3 gap-y-1 border border-[#1F1F1F] bg-[#050505]/95 px-2.5 py-2 font-mono text-[7px] tracking-[0.04em] text-slate-300 shadow-lg lg:right-[390px]"
         >
           {[
             ["#F97316", "CRUDE TANKER"],

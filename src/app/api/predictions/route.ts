@@ -91,31 +91,75 @@ function parseArray(value: string | string[] | undefined): string[] {
   }
 }
 
-function toPrediction(
-  event: GammaEvent,
-  market: GammaMarket,
-): PredictionMarket | null {
-  const question = cleanQuestion(market.question ?? "");
+function toEventPrediction(event: GammaEvent): PredictionMarket | null {
   const eventTitle = cleanQuestion(event.title ?? "");
-  if (!question || sportsPattern.test(`${eventTitle} ${question}`)) return null;
-  const outcomes = parseArray(market.outcomes);
-  const prices = parseArray(market.outcomePrices).map(Number);
-  const yesIndex = outcomes.findIndex((outcome) => outcome.toLowerCase() === "yes");
-  const noIndex = outcomes.findIndex((outcome) => outcome.toLowerCase() === "no");
-  const yes = prices[yesIndex >= 0 ? yesIndex : 0];
-  const no = prices[noIndex >= 0 ? noIndex : 1];
-  if (!Number.isFinite(yes) || !Number.isFinite(no)) return null;
-  return {
-    id: market.id ?? `${event.id ?? "event"}-${question}`,
-    question,
-    category: classifyPrediction(`${eventTitle} ${question}`),
-    yes: Math.max(0, Math.min(1, yes)),
-    no: Math.max(0, Math.min(1, no)),
-    volume: Number(market.volume24hr ?? market.volume ?? 0) || 0,
-    volumeUnit: "USD",
-    url: `https://polymarket.com/event/${event.slug ?? event.eventSlug ?? market.eventSlug ?? market.event_slug ?? market.slug ?? event.id ?? market.id ?? ""}`,
-    endDate: market.endDate,
-  };
+  const candidates = (event.markets ?? [])
+    .filter(
+      (market) =>
+        market.active !== false &&
+        market.closed !== true &&
+        !sportsPattern.test(market.question ?? ""),
+    )
+    .flatMap((market) => {
+      const outcomes = parseArray(market.outcomes);
+      const probabilities = parseArray(market.outcomePrices)
+        .map(Number)
+        .map((probability) =>
+          Number.isFinite(probability)
+            ? Math.max(0, Math.min(1, probability))
+            : null,
+        );
+      const topOutcomeIndex = probabilities.reduce(
+        (topIndex, probability, index, values) =>
+          probability !== null &&
+          (topIndex < 0 || probability > (values[topIndex] ?? -1))
+            ? index
+            : topIndex,
+        -1,
+      );
+      if (topOutcomeIndex < 0) return [];
+
+      const yesIndex = outcomes.findIndex((outcome) => outcome.toLowerCase() === "yes");
+      const noIndex = outcomes.findIndex((outcome) => outcome.toLowerCase() === "no");
+      const yesProbability = probabilities[yesIndex >= 0 ? yesIndex : 0];
+      if (yesProbability === null || yesProbability === undefined) return [];
+      const noProbability =
+        probabilities[noIndex >= 0 ? noIndex : 1] ?? 1 - yesProbability;
+      const outcome = cleanQuestion(
+        outcomes[topOutcomeIndex] ?? market.question ?? "",
+      );
+      const questionBase = eventTitle || cleanQuestion(market.question ?? "");
+      const question = cleanQuestion(
+        outcome ? `${questionBase} — ${outcome}` : questionBase,
+      );
+      if (!question || sportsPattern.test(`${eventTitle} ${question}`)) return [];
+
+      const eventSlug =
+        event.slug ??
+        event.eventSlug ??
+        market.eventSlug ??
+        market.event_slug ??
+        market.slug ??
+        event.id ??
+        market.id ??
+        "";
+      return [{
+        topProbability: probabilities[topOutcomeIndex] ?? 0,
+        prediction: {
+          id: event.id ?? event.slug ?? `${eventTitle}-${market.id ?? question}`,
+          question,
+          category: classifyPrediction(`${eventTitle} ${market.question ?? ""} ${outcome}`),
+          yes: yesProbability,
+          no: noProbability,
+          volume: Number(market.volume24hr ?? market.volume ?? 0) || 0,
+          volumeUnit: "USD" as const,
+          url: `https://polymarket.com/event/${eventSlug}`,
+          endDate: market.endDate,
+        },
+      }];
+    });
+
+  return candidates.sort((left, right) => right.topProbability - left.topProbability)[0]?.prediction ?? null;
 }
 
 function asNumber(value: number | string | undefined) {
@@ -216,18 +260,14 @@ export async function GET() {
           event.closed !== true &&
           !sportsPattern.test(event.title ?? ""),
       )
-      .flatMap((event) =>
-        (event.markets ?? [])
-          .filter(
-            (market) =>
-              market.active !== false &&
-              market.closed !== true &&
-              !sportsPattern.test(market.question ?? ""),
-          )
-          .map((market) => toPrediction(event, market))
-          .filter((market): market is PredictionMarket => market !== null),
+      .map(toEventPrediction)
+      .filter((market): market is PredictionMarket => market !== null)
+      .filter((market) => topicPattern.test(market.question))
+      .sort((left, right) => right.volume - left.volume)
+      .filter((market, index, markets) =>
+        markets.findIndex((candidate) => candidate.id === market.id) === index,
       )
-      .filter((market) => topicPattern.test(market.question));
+      .slice(0, 10);
 
   const notices: string[] = [];
   let polymarketPredictions: PredictionMarket[] = [];
@@ -256,13 +296,20 @@ export async function GET() {
       if (!Array.isArray(payload)) {
         throw new Error("Polymarket markets response was not a list.");
       }
-      polymarketPredictions = mapEventMarkets([
-        {
-          active: true,
-          closed: false,
-          markets: payload as GammaMarket[],
-        },
-      ]);
+      polymarketPredictions = mapEventMarkets(
+        (payload as GammaMarket[]).map((market) => {
+          const eventSlug =
+            market.eventSlug ?? market.event_slug ?? market.slug;
+          return {
+            id: eventSlug ?? market.id,
+            title: market.question,
+            slug: eventSlug,
+            active: true,
+            closed: false,
+            markets: [market],
+          };
+        }),
+      );
       polymarketLive = true;
     } catch (marketsError) {
       const marketsMessage =
