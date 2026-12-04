@@ -77,7 +77,7 @@ const globalHubs: FeatureCollection<Point, GlobalHubProperties> = {
     globalHub("New York", "FINANCE", [-74.01, 40.71]),
     globalHub("Houston", "ENERGY", [-95.37, 29.76]),
     globalHub("Los Angeles", "PORT", [-118.24, 33.74]),
-    globalHub("Panama Canal", "PORT", [-79.7, 9.1]),
+    globalHub("Panama Canal", "PORT", [-79.88, 9.02]),
     globalHub("Sao Paulo", "FINANCE", [-46.63, -23.55]),
     globalHub("Dubai", "ENERGY", [55.27, 25.2]),
     globalHub("Mumbai", "PORT", [72.88, 19.08]),
@@ -123,25 +123,47 @@ const shippingRoutes: FeatureCollection<
   features: [
     {
       type: "Feature",
-      properties: { name: "ASIA / EUROPE" , category: "CYAN" },
+      properties: { name: "ASIA / EUROPE", category: "CYAN" },
       geometry: {
         type: "LineString",
         coordinates: [
-          [121.5, 31.2],
-          [116, 22],
-          [110, 10],
-          [103.5, 2.2],
-          [92, -4],
-          [78, -6],
-          [65, -4],
-          [56.5, 15],
-          [56.5, 26.6],
-          [47, 29],
-          [39, 30],
-          [32.3, 30.5],
-          [28, 35],
+          [122, 31],
+          [120, 27],
+          [117, 22],
+          [114, 16],
+          [110, 9],
+          [106, 4],
+          [103.85, 1.18],
+          [102.65, 1.65],
+          [101.4, 2.35],
+          [100.35, 3.15],
+          [97, 1],
+          [92, -3],
+          [84, -6],
+          [72, -7],
+          [61, -3],
+          [53, 8],
+          [48, 12],
+          [43.52, 12.74],
+          [43.35, 12.58],
+          [43.2, 12.42],
+          [41, 15],
+          [38, 21],
+          [35, 27],
+          [32.35, 29.98],
+          [32.35, 30.25],
+          [32.35, 30.55],
+          [32.35, 30.85],
+          [32.35, 31.18],
+          [34, 33],
+          [27, 35],
           [16, 37],
-          [4.5, 51.9],
+          [7, 37],
+          [-5.6, 35.9],
+          [-9, 40],
+          [-8, 45],
+          [-2, 49],
+          [3.8, 52],
         ],
       },
     },
@@ -151,17 +173,37 @@ const shippingRoutes: FeatureCollection<
       geometry: {
         type: "LineString",
         coordinates: [
-          [56.5, 26.6],
-          [52, 23],
-          [48, 16],
-          [45, 12],
-          [43.3, 12.6],
-          [40, 20],
-          [38, 27],
-          [32.3, 30.5],
-          [24, 34],
-          [10, 36],
-          [4.5, 51.9],
+          [50, 26.5],
+          [53, 26.3],
+          [56.05, 26.28],
+          [56.2, 26.38],
+          [56.35, 26.5],
+          [56.52, 26.62],
+          [56.7, 26.72],
+          [59, 24],
+          [58, 20],
+          [54, 16],
+          [49, 13],
+          [43.52, 12.74],
+          [43.35, 12.58],
+          [43.2, 12.42],
+          [41, 15],
+          [38, 21],
+          [35, 27],
+          [32.35, 29.98],
+          [32.35, 30.25],
+          [32.35, 30.55],
+          [32.35, 30.85],
+          [32.35, 31.18],
+          [34, 33],
+          [27, 35],
+          [16, 37],
+          [7, 37],
+          [-5.6, 35.9],
+          [-9, 40],
+          [-8, 45],
+          [-2, 49],
+          [3.8, 52],
         ],
       },
     },
@@ -171,22 +213,29 @@ const shippingRoutes: FeatureCollection<
       geometry: {
         type: "LineString",
         coordinates: [
-          [121.5, 31.2],
-          [135, 27],
-          [150, 21],
-          [168, 15],
-          [178, 9],
-          [-170, 6],
-          [-150, 4],
-          [-128, 6],
-          [-108, 8],
-          [-92, 9],
-          [-79.7, 9.1],
-          [-79, 10.5],
-          [-82, 15],
-          [-84, 23],
-          [-90, 29],
-          [-97, 33],
+          [122, 31],
+          [135, 26],
+          [150, 20],
+          [168, 12],
+          [178, 6],
+          [-170, 3],
+          [-150, 2],
+          [-130, 4],
+          [-110, 6],
+          [-95, 7.5],
+          [-85, 8.5],
+          [-79.93, 8.92],
+          [-79.9, 8.98],
+          [-79.88, 9.02],
+          [-79.84, 9.08],
+          [-79.8, 9.14],
+          [-79.3, 10],
+          [-77, 12],
+          [-75, 15],
+          [-78, 20],
+          [-85, 25],
+          [-97, 26],
+          [-110, 28],
           [-118.2, 34.1],
         ],
       },
@@ -196,38 +245,22 @@ const shippingRoutes: FeatureCollection<
 
 function vesselFeatures(
   vessels: VesselTelemetry[],
-  now = Date.now(),
 ): FeatureCollection<Point, { name: string; type: string; mode: string }> {
   return {
     type: "FeatureCollection",
-    features: vessels.map((vessel) => {
-      const elapsedSeconds = Math.min(
-        Math.max(0, (now - vessel.timestamp) / 1000),
-        120,
-      );
-      const distanceKm = (vessel.speedKnots * elapsedSeconds * 1.852) / 3600;
-      const courseRadians = (vessel.course * Math.PI) / 180;
-      const [longitude, latitude] = vessel.coordinates;
-      const estimatedLatitude =
-        latitude + (distanceKm * Math.cos(courseRadians)) / 111.32;
-      const estimatedLongitude =
-        longitude +
-        (distanceKm * Math.sin(courseRadians)) /
-          (111.32 * Math.max(0.1, Math.cos((latitude * Math.PI) / 180)));
-      return {
-        type: "Feature",
-        id: vessel.id,
-        properties: {
-          name: vessel.name,
-          type: vessel.type,
-          mode: vessel.mode ?? "AIS LIVE",
-        },
-        geometry: {
-          type: "Point",
-          coordinates: [estimatedLongitude, estimatedLatitude],
-        },
-      };
-    }),
+    features: vessels.map((vessel) => ({
+      type: "Feature",
+      id: vessel.id,
+      properties: {
+        name: vessel.name,
+        type: vessel.type,
+        mode: vessel.mode ?? "AIS LIVE",
+      },
+      geometry: {
+        type: "Point",
+        coordinates: vessel.coordinates,
+      },
+    })),
   };
 }
 
@@ -353,7 +386,7 @@ export default function MapCanvas({
           {
             id: "ocean-background",
             type: "background",
-            paint: { "background-color": "#010306" },
+            paint: { "background-color": "#000000" },
           },
           {
             id: "dark-basemap",
@@ -383,9 +416,9 @@ export default function MapCanvas({
       map.setProjection({ type: "globe" });
       try {
         map.setSky({
-          "sky-color": "#010306",
-          "horizon-color": "#010306",
-          "fog-color": "#010306",
+          "sky-color": "#000000",
+          "horizon-color": "#000000",
+          "fog-color": "#000000",
           "fog-ground-blend": 0,
           "sky-horizon-blend": 0,
           "atmosphere-blend": 0,
@@ -440,7 +473,7 @@ export default function MapCanvas({
         source: "maritime-signals",
         paint: {
           "circle-radius": 5,
-          "circle-color": "#0A0F1C",
+          "circle-color": "#050505",
           "circle-stroke-color": "#fbbf24",
           "circle-stroke-width": 1.6,
           "circle-stroke-opacity": 0.9,
@@ -460,7 +493,7 @@ export default function MapCanvas({
         },
         paint: {
           "text-color": "#fcd34d",
-          "text-halo-color": "#030508",
+          "text-halo-color": "#000000",
           "text-halo-width": 1.5,
           "text-opacity": 0.9,
         },
@@ -479,14 +512,16 @@ export default function MapCanvas({
             "match",
             ["get", "type"],
             "TANKER",
-            "#fbbf24",
+            "#F97316",
             "CONTAINER",
-            "#38bdf8",
+            "#38BDF8",
             "CARGO",
-            "#38bdf8",
+            "#38BDF8",
             "LNG",
-            "#34d399",
-            "#94a3b8",
+            "#10B981",
+            "BULK",
+            "#EAB308",
+            "#94A3B8",
           ],
           "circle-opacity": 0.28,
           "circle-blur": 0.9,
@@ -502,22 +537,22 @@ export default function MapCanvas({
             "match",
             ["get", "type"],
             "TANKER",
-            "#fbbf24",
+            "#F97316",
             "CONTAINER",
-            "#38bdf8",
+            "#38BDF8",
             "CARGO",
-            "#38bdf8",
+            "#38BDF8",
             "LNG",
-            "#34d399",
+            "#10B981",
             "BULK",
-            "#94a3b8",
-            "#94a3b8",
+            "#EAB308",
+            "#94A3B8",
           ],
           "circle-stroke-color": [
             "case",
             ["==", ["get", "mode"], "MODELED"],
             "#fbbf24",
-            "#030508",
+            "#000000",
           ],
           "circle-stroke-width": 1.2,
           "circle-stroke-opacity": [
@@ -552,7 +587,7 @@ export default function MapCanvas({
         },
         paint: {
           "text-color": "#38BDF8",
-          "text-halo-color": "#030508",
+          "text-halo-color": "#000000",
           "text-halo-width": 1.5,
         },
       });
@@ -570,11 +605,13 @@ export default function MapCanvas({
         },
         paint: {
           "text-color": "#bae6fd",
-          "text-halo-color": "#030508",
+          "text-halo-color": "#000000",
           "text-halo-width": 1,
         },
       });
       for (const layerId of [
+        "shipping-route-lines",
+        "shipping-route-glow",
         "maritime-signals",
         "maritime-labels",
         "vessel-glow",
@@ -649,7 +686,7 @@ export default function MapCanvas({
           type: "fill",
           source: "countries",
           paint: {
-            "fill-color": "#0B1324",
+            "fill-color": "#050505",
             "fill-opacity": 0.86,
           },
         });
@@ -919,6 +956,8 @@ export default function MapCanvas({
       const visibility = activeLayers.includes("Maritime")
         ? "visible"
         : "none";
+      map.setLayoutProperty("shipping-route-lines", "visibility", visibility);
+      map.setLayoutProperty("shipping-route-glow", "visibility", visibility);
       map.setLayoutProperty("maritime-signals", "visibility", visibility);
       map.setLayoutProperty("maritime-labels", "visibility", visibility);
       map.setLayoutProperty("vessel-glow", "visibility", visibility);
@@ -960,5 +999,28 @@ export default function MapCanvas({
     });
   }, [flyToRequest]);
 
-  return <div ref={mapContainer} className="absolute inset-0 globe-map" />;
+  return (
+    <>
+      <div ref={mapContainer} className="absolute inset-0 globe-map" />
+      {activeLayers.includes("Maritime") && (
+        <div
+          role="group"
+          aria-label="Vessel marker color legend"
+          className="absolute right-3 top-14 z-10 grid grid-cols-2 gap-x-3 gap-y-1 border border-[#1F1F1F] bg-[#050505]/95 px-2.5 py-2 font-mono text-[7px] tracking-[0.04em] text-slate-300 shadow-lg lg:right-[390px]"
+        >
+          {[
+            ["#F97316", "CRUDE TANKER"],
+            ["#38BDF8", "CONTAINER"],
+            ["#10B981", "LNG CARRIER"],
+            ["#EAB308", "BULK CARRIER"],
+          ].map(([color, label]) => (
+            <span key={label} className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  );
 }

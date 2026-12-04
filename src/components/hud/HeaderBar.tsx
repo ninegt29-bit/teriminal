@@ -74,7 +74,7 @@ export default function HeaderBar({
   return (
     <header className="hud-panel absolute inset-x-0 top-0 z-30 flex h-12 items-center justify-between rounded-sm border-x-0 border-t-0 px-2.5 md:px-4">
       <div className="flex min-w-0 items-center gap-3">
-        <div className="grid h-7 w-7 shrink-0 place-items-center border border-sky-400/40 bg-sky-400/10 text-sky-300">
+        <div className="grid h-7 w-7 shrink-0 place-items-center border border-sky-400/40 bg-[#050505] text-sky-300">
           <Globe2 size={16} strokeWidth={1.7} />
         </div>
         <div className="flex items-baseline gap-2">
@@ -85,7 +85,7 @@ export default function HeaderBar({
             TERMINAL
           </span>
         </div>
-        <div className="ml-2 hidden h-5 w-px bg-slate-700 2xl:block" />
+        <div className="ml-2 hidden h-5 w-px bg-[#1F1F1F] 2xl:block" />
         <div className={`hidden items-center gap-2 font-mono text-[8px] tracking-[0.08em] 2xl:flex ${liveFeeds > 0 ? "text-emerald-300" : "text-amber-300"}`}>
           <span className="relative flex h-2 w-2">
             {liveFeeds > 0 && (
@@ -101,7 +101,7 @@ export default function HeaderBar({
 
       <form
         onSubmit={submitSearch}
-        className="absolute left-[38%] hidden h-7 w-[clamp(210px,21vw,290px)] -translate-x-1/2 items-center border border-slate-700/80 bg-[#060A13]/90 px-2 md:flex"
+        className="absolute left-[38%] hidden h-7 w-[clamp(210px,21vw,290px)] -translate-x-1/2 items-center border border-[#1F1F1F] bg-[#050505]/95 px-2 md:flex"
       >
         {searching ? (
           <LoaderCircle size={13} className="mr-2 shrink-0 animate-spin text-sky-400" />
@@ -118,13 +118,13 @@ export default function HeaderBar({
           placeholder="Search country, strait, or ticker..."
           className="w-full bg-transparent font-mono text-[9px] text-slate-200 outline-none placeholder:text-slate-600"
         />
-        <kbd className="ml-1 shrink-0 border border-slate-700 px-1 font-mono text-[8px] text-slate-500">
+        <kbd className="ml-1 shrink-0 border border-[#1F1F1F] px-1 font-mono text-[8px] text-slate-500">
           ↵
         </kbd>
         {searchError && (
           <span
             role="alert"
-            className="absolute left-0 top-8 z-50 border border-rose-400/30 bg-[#0A0F1C] px-2 py-1 font-mono text-[9px] text-rose-300"
+            className="absolute left-0 top-8 z-50 border border-rose-400/30 bg-[#050505] px-2 py-1 font-mono text-[9px] text-rose-300"
           >
             {searchError}
           </span>
@@ -140,8 +140,8 @@ export default function HeaderBar({
               onClick={() => onSelectMode(layer)}
               className={`flex h-7 items-center gap-1 border px-1.5 font-mono text-[8px] uppercase tracking-[0.04em] transition 2xl:px-2 ${
                 active
-                  ? "border-sky-400/35 bg-sky-400/[0.09] text-sky-200"
-                  : "border-transparent text-slate-500 hover:border-slate-700 hover:text-slate-300"
+                  ? "border-sky-400/35 bg-[#050505] text-sky-200"
+                  : "border-transparent text-slate-500 hover:border-[#1F1F1F] hover:text-slate-300"
               }`}
               aria-pressed={active}
             >
@@ -162,8 +162,8 @@ export default function HeaderBar({
           onClick={() => onSelectMode("Air Traffic")}
           className={`flex h-7 items-center gap-1 border px-1.5 font-mono text-[8px] uppercase tracking-[0.04em] ${
             airTrafficEnabled
-              ? "border-sky-400/35 bg-sky-400/[0.09] text-sky-200"
-              : "border-slate-700/80 text-slate-500 hover:text-slate-300"
+              ? "border-sky-400/35 bg-[#050505] text-sky-200"
+              : "border-[#1F1F1F] text-slate-500 hover:text-slate-300"
           }`}
           aria-pressed={airTrafficEnabled}
         >
@@ -174,7 +174,7 @@ export default function HeaderBar({
             }`}
           />
         </button>
-        <form onSubmit={submitSearch} className="flex h-7 w-[min(34vw,200px)] items-center border border-slate-700/80 bg-[#060A13]/90 px-2 md:hidden">
+        <form onSubmit={submitSearch} className="flex h-7 w-[min(34vw,200px)] items-center border border-[#1F1F1F] bg-[#050505]/95 px-2 md:hidden">
           <Search size={12} className="mr-1.5 shrink-0 text-slate-500" />
           <input
             value={query}
@@ -184,7 +184,7 @@ export default function HeaderBar({
             className="w-full bg-transparent font-mono text-[8px] text-slate-200 outline-none placeholder:text-slate-600"
           />
         </form>
-        <div className="flex items-center gap-2 border-l border-slate-800 pl-2.5 md:pl-4">
+        <div className="flex items-center gap-2 border-l border-[#1F1F1F] pl-2.5 md:pl-4">
           <Activity size={12} className="text-slate-500" />
           <span className="font-mono text-[11px] tabular-nums tracking-[0.08em] text-slate-200">
             {utc}

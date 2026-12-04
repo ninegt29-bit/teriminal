@@ -17,12 +17,25 @@ type Props = {
 };
 
 const riskTone: Record<CountryProfile["risk"], string> = {
-  UNASSESSED: "text-slate-400 border-slate-500/30 bg-slate-500/5",
-  LOW: "text-emerald-300 border-emerald-400/30 bg-emerald-400/5",
-  GUARDED: "text-sky-300 border-sky-400/30 bg-sky-400/5",
-  ELEVATED: "text-amber-300 border-amber-400/30 bg-amber-400/5",
-  HIGH: "text-rose-300 border-rose-400/30 bg-rose-400/5",
+  UNASSESSED: "text-slate-400 border-slate-500/30 bg-[#050505]",
+  LOW: "text-emerald-300 border-emerald-400/30 bg-[#050505]",
+  GUARDED: "text-sky-300 border-sky-400/30 bg-[#050505]",
+  ELEVATED: "text-amber-300 border-amber-400/30 bg-[#050505]",
+  HIGH: "text-rose-300 border-rose-400/30 bg-[#050505]",
 };
+
+function cleanSummaryText(value: string) {
+  return value
+    .replace(/&nbsp;|&#160;|&#xA0;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&#39;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&nbsp;|&#160;|&#xA0;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 export default function IntelligenceDrawer({
   profile,
@@ -87,20 +100,20 @@ export default function IntelligenceDrawer({
         ? "LOADING PROFILE"
         : "● PROFILE LIVE";
   const profileStatusTone = profile.region === "GLOBAL"
-    ? "border-slate-500/30 bg-slate-500/5 text-slate-400"
+    ? "border-slate-500/30 bg-[#050505] text-slate-400"
     : isReferenceProfile
-      ? "border-sky-400/30 bg-sky-400/5 text-sky-300"
+      ? "border-sky-400/30 bg-[#050505] text-sky-300"
     : isProfileGap
-      ? "border-amber-400/30 bg-amber-400/5 text-amber-300"
+      ? "border-amber-400/30 bg-[#050505] text-amber-300"
     : profileNotice
-      ? "border-amber-400/30 bg-amber-400/5 text-amber-300"
+      ? "border-amber-400/30 bg-[#050505] text-amber-300"
       : profile.region === "LOADING"
-        ? "border-sky-400/30 bg-sky-400/5 text-sky-300"
-        : "border-emerald-400/30 bg-emerald-400/5 text-emerald-300";
+        ? "border-sky-400/30 bg-[#050505] text-sky-300"
+        : "border-emerald-400/30 bg-[#050505] text-emerald-300";
 
   return (
     <aside className="hud-panel absolute bottom-[50px] right-3 top-[62px] z-20 flex w-[min(390px,calc(100vw-24px))] flex-col md:bottom-[52px] md:right-5 md:top-[68px] md:w-[370px]">
-      <div className="flex items-start justify-between border-b border-slate-800/80 px-3 py-2.5">
+      <div className="flex items-start justify-between border-b border-[#1F1F1F] px-3 py-2.5">
         <div>
           <div className="font-mono text-[8px] tracking-[0.18em] text-sky-400">
             {profile.region === "GLOBAL" ? "GLOBAL SIGNAL" : profile.source ?? "COUNTRY PROFILE"}
@@ -114,14 +127,14 @@ export default function IntelligenceDrawer({
         <button
           onClick={onClose}
           aria-label="Close country intelligence"
-          className="grid h-7 w-7 place-items-center border border-slate-700/80 text-slate-400 transition hover:border-slate-500 hover:text-white"
+          className="grid h-7 w-7 place-items-center border border-[#1F1F1F] text-slate-400 transition hover:border-neutral-700 hover:text-white"
         >
           <X size={14} />
         </button>
       </div>
 
       <div className="custom-scrollbar flex-1 overflow-y-auto">
-        <section className="border-b border-slate-800/70 px-3 py-3">
+        <section className="border-b border-[#1F1F1F] px-3 py-3">
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[8px] tracking-[0.15em] text-slate-500">
               COUNTRY PROFILE // {profile.source ?? "SOURCE METADATA"}
@@ -138,14 +151,14 @@ export default function IntelligenceDrawer({
           <p className="mt-2 text-[10px] leading-[1.65] text-slate-400">
             {profile.summary}
           </p>
-          <div className="mt-2 grid grid-cols-2 gap-px border border-slate-800 bg-slate-800/70">
+          <div className="mt-2 grid grid-cols-2 gap-px border border-[#1F1F1F] bg-[#1F1F1F]">
             {[
               ["REGION", profile.region],
               ["CAPITAL", profile.capital],
               ["POPULATION", profile.population],
               ["NOMINAL GDP", profile.gdp],
             ].map(([label, value]) => (
-              <div key={label} className="bg-[#080D17] px-2.5 py-2">
+              <div key={label} className="bg-[#050505] px-2.5 py-2">
                 <div className="font-mono text-[8px] tracking-[0.12em] text-slate-600">{label}</div>
                 <div className="mt-0.5 text-[10px] text-slate-200">{value}</div>
               </div>
@@ -154,18 +167,18 @@ export default function IntelligenceDrawer({
         </section>
 
         {profileNotice && (
-          <div className="border-b border-amber-400/20 bg-amber-400/[0.04] px-3 py-1.5 font-mono text-[8px] leading-relaxed text-amber-200/80">
+          <div className="border-b border-amber-400/20 bg-[#050505] px-3 py-1.5 font-mono text-[8px] leading-relaxed text-amber-200/80">
             Country profile provider: {profileNotice}
           </div>
         )}
         {notice && (
-          <div className="border-b border-amber-400/20 bg-amber-400/[0.04] px-3 py-1.5 font-mono text-[8px] leading-relaxed text-amber-200/80">
+          <div className="border-b border-amber-400/20 bg-[#050505] px-3 py-1.5 font-mono text-[8px] leading-relaxed text-amber-200/80">
             {notice}
           </div>
         )}
 
         {selectedBrief ? (
-          <article className="border-b border-slate-800/70 px-3 py-3">
+          <article className="border-b border-[#1F1F1F] px-3 py-3">
             <div className="mb-2 flex items-center gap-1.5 font-mono text-[8px] tracking-[0.13em] text-sky-300">
               <Activity size={11} />
               INTELLIGENCE BRIEF <span className="text-slate-700">/</span> {selectedBrief.category}
@@ -176,7 +189,7 @@ export default function IntelligenceDrawer({
             <div className="mt-2 font-mono text-[8px] tracking-[0.08em] text-slate-600">
               {selectedBrief.publishedAt} <span className="px-1.5">/</span> SOURCE: {selectedBrief.source}
             </div>
-            <div className="mt-3 space-y-2 text-[10px] leading-[1.8] text-slate-400">
+            <div className="mt-4 space-y-4 text-[12px] leading-[1.9] text-slate-300">
               {articleLoading && (
                 <p className="font-mono text-[8px] text-sky-300">RETRIEVING FULL ARTICLE…</p>
               )}
@@ -186,8 +199,8 @@ export default function IntelligenceDrawer({
                 </p>
               )}
               {articleParagraphs && articleParagraphs.length > 0
-                ? articleParagraphs.map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 24)}`}>{paragraph}</p>)
-                : <p>{selectedBrief.article}</p>}
+                ? articleParagraphs.map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 24)}`}>{cleanSummaryText(paragraph)}</p>)
+                : <p>{cleanSummaryText((selectedBrief.article || selectedBrief.summary).replace(/^RSS excerpt:\s*/i, ""))}</p>}
               {articleParagraphs?.length === 0 && (
                 <p className="font-mono text-[8px] text-amber-300">
                   NO PUBLIC ARTICLE TEXT FOUND; THE SOURCE MAY REQUIRE A SUBSCRIPTION.
@@ -197,14 +210,14 @@ export default function IntelligenceDrawer({
             {Boolean(selectedBrief.impactAssets?.length) && (
               <div className="mt-2 flex flex-wrap gap-1">
                 {selectedBrief.impactAssets?.map((asset) => (
-                  <span key={asset} className="border border-sky-400/20 bg-sky-400/[0.04] px-1.5 py-0.5 font-mono text-[7px] text-sky-200">
+                  <span key={asset} className="border border-sky-400/20 bg-[#050505] px-1.5 py-0.5 font-mono text-[7px] text-sky-200">
                     {asset}
                   </span>
                 ))}
               </div>
             )}
             {Boolean(selectedBrief.relatedSources?.length) && (
-              <div className="mt-3 border-t border-slate-800/70 pt-2">
+              <div className="mt-3 border-t border-[#1F1F1F] pt-2">
                 <div className="mb-1.5 font-mono text-[8px] tracking-[0.1em] text-slate-500">
                   RELATED SOURCES <span className="text-slate-700">/</span> {selectedBrief.relatedCount ?? 0}
                 </div>
@@ -223,7 +236,7 @@ export default function IntelligenceDrawer({
                 </div>
               </div>
             )}
-            <div className="mt-3 border-l border-amber-400/50 bg-amber-400/[0.045] px-3 py-2.5">
+            <div className="mt-3 border-l border-amber-400/50 bg-[#050505] px-3 py-2.5">
               <div className="font-mono text-[8px] tracking-[0.12em] text-amber-300">
                 IMPACT ASSESSMENT
               </div>
@@ -243,7 +256,7 @@ export default function IntelligenceDrawer({
             )}
           </article>
         ) : (
-          <section className="border-b border-slate-800/70 px-3 py-3">
+          <section className="border-b border-[#1F1F1F] px-3 py-3">
             <div className="mb-2 font-mono text-[8px] tracking-[0.13em] text-slate-500">
               COUNTRY PROFILE
             </div>
@@ -269,7 +282,7 @@ export default function IntelligenceDrawer({
               <button
                 key={item.id}
                 onClick={() => onSelectBrief(item)}
-                className="group flex w-full items-start gap-2 border border-transparent px-2 py-2 text-left hover:border-slate-700/70 hover:bg-white/[0.025]"
+                className="group flex w-full items-start gap-2 border border-transparent px-2 py-2 text-left hover:border-[#1F1F1F] hover:bg-[#050505]"
               >
                 <ChevronRight size={12} className="mt-0.5 shrink-0 text-slate-600 group-hover:text-sky-400" />
                 <span className="min-w-0 flex-1">
@@ -290,7 +303,7 @@ export default function IntelligenceDrawer({
           </div>
         </section>
       </div>
-      <div className="flex items-center justify-between border-t border-slate-800/80 px-3 py-2 font-mono text-[8px] tracking-[0.08em] text-slate-600">
+      <div className="flex items-center justify-between border-t border-[#1F1F1F] px-3 py-2 font-mono text-[8px] tracking-[0.08em] text-slate-600">
         <span>{source}</span>
         <span>ISO {profile.iso2}</span>
       </div>

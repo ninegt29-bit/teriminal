@@ -107,9 +107,9 @@ function formatPredictionVolume(prediction: PredictionMarket) {
 }
 
 const predictionCategoryTone: Record<PredictionMarket["category"], string> = {
-  GEOPOLITICS: "border-amber-400/25 bg-amber-400/[0.06] text-amber-300",
-  MACRO: "border-sky-400/25 bg-sky-400/[0.06] text-sky-300",
-  MARKETS: "border-violet-400/25 bg-violet-400/[0.06] text-violet-300",
+  GEOPOLITICS: "border-amber-400/25 bg-[#050505] text-amber-300",
+  MACRO: "border-sky-400/25 bg-[#050505] text-sky-300",
+  MARKETS: "border-violet-400/25 bg-[#050505] text-violet-300",
 };
 
 export default function GlobalFeed({
@@ -157,7 +157,7 @@ export default function GlobalFeed({
 
   return (
     <aside className="hud-panel absolute left-3 top-[62px] z-20 flex max-h-[calc(100vh-118px)] w-[min(360px,calc(100vw-24px))] flex-col md:left-5 md:top-[68px] md:w-[346px]">
-      <div className="flex items-start justify-between border-b border-slate-800/80 px-2.5 pb-2 pt-2.5">
+      <div className="flex items-start justify-between border-b border-[#1F1F1F] px-2.5 pb-2 pt-2.5">
         <div>
           <div className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
@@ -181,7 +181,7 @@ export default function GlobalFeed({
             disabled={refreshingNews}
             aria-label="Refresh live news feed"
             title="Fetch the latest news now"
-            className="grid h-5 w-5 place-items-center border border-slate-700/80 text-slate-400 transition hover:border-sky-400/60 hover:text-sky-300 disabled:cursor-wait disabled:opacity-60"
+            className="grid h-5 w-5 place-items-center border border-[#1F1F1F] text-slate-400 transition hover:border-sky-400/60 hover:text-sky-300 disabled:cursor-wait disabled:opacity-60"
           >
             <RefreshCw
               size={11}
@@ -191,7 +191,7 @@ export default function GlobalFeed({
         </div>
       </div>
 
-      <section className="border-b border-slate-800/80 bg-white/[0.012] px-2.5 py-2">
+      <section className="border-b border-[#1F1F1F] bg-[#050505] px-2.5 py-2">
         <div className="mb-1.5 flex items-center justify-between font-mono text-[7px] tracking-[0.12em] text-slate-500">
           <span>GLOBAL TELEMETRY PULSE</span>
           <span className="text-slate-700">HEADLINE HEURISTIC</span>
@@ -216,7 +216,7 @@ export default function GlobalFeed({
         </div>
       </section>
 
-      <div className="flex items-center border-b border-slate-800/80 px-2.5 pt-1.5">
+      <div className="flex items-center border-b border-[#1F1F1F] px-2.5 pt-1.5">
         {(["signals", "predictions"] as const).map((tab) => (
           <button
             key={tab}
@@ -241,7 +241,7 @@ export default function GlobalFeed({
                 setNewsFilter(category);
                 onCategoryChange(category);
               }}
-              className="max-w-[108px] border border-slate-700/80 bg-[#080D17] px-1 py-1 font-mono text-[7px] text-slate-300 outline-none focus:border-sky-400/60"
+              className="max-w-[108px] border border-[#1F1F1F] bg-[#050505] px-1 py-1 font-mono text-[7px] text-slate-300 outline-none focus:border-sky-400/60"
             >
               {newsFilters.map((filter) => (
                 <option key={filter} value={filter}>{filter}</option>
@@ -253,21 +253,21 @@ export default function GlobalFeed({
 
       {view === "signals" && (
         <>
-          <div className="border-b border-slate-800/80 px-2 py-1.5">
+          <div className="border-b border-[#1F1F1F] px-2 py-1.5">
             <button
               type="button"
               aria-pressed={highImpactOnly}
               onClick={() => setHighImpactOnly((active) => !active)}
               className={`border px-2 py-1 font-mono text-[7px] tracking-[0.1em] transition ${
                 highImpactOnly
-                  ? "border-amber-400/70 bg-rose-500/15 text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.2)]"
-                  : "border-slate-700/70 text-slate-500 hover:border-amber-400/40 hover:text-amber-200"
+                  ? "border-amber-400/70 bg-[#050505] text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.2)]"
+                  : "border-[#1F1F1F] text-slate-500 hover:border-amber-400/40 hover:text-amber-200"
               }`}
             >
               HIGH IMPACT ONLY {highImpactOnly ? "●" : ""}
             </button>
           </div>
-          <div className="flex items-center justify-between gap-1 overflow-x-auto border-b border-slate-800/80 bg-black/10 px-2 py-1.5 font-mono text-[7px] tracking-[0.04em]">
+          <div className="flex items-center justify-between gap-1 overflow-x-auto border-b border-[#1F1F1F] bg-[#050505] px-2 py-1.5 font-mono text-[7px] tracking-[0.04em]">
             {upcomingCatalysts(now).map((catalyst) => (
               <span key={catalyst.label} className="shrink-0 text-amber-200/80">
                 {catalyst.label} IN {countdownLabel(catalyst.date, now)}
@@ -291,10 +291,10 @@ export default function GlobalFeed({
                 <button
                   key={item.id}
                   onClick={() => onSelect(item)}
-                  className={`group block w-full border-b border-slate-800/60 px-2.5 py-2 text-left transition ${
+                  className={`group block w-full border-b border-[#1F1F1F] px-2.5 py-2 text-left transition ${
                     selected
-                      ? "bg-sky-400/[0.075] shadow-[inset_2px_0_0_#38bdf8]"
-                      : "hover:bg-white/[0.025]"
+                      ? "bg-[#050505] shadow-[inset_2px_0_0_#38bdf8]"
+                      : "hover:bg-[#050505]"
                   }`}
                 >
                   <div className="mb-1.5 flex items-center justify-between">
@@ -345,7 +345,7 @@ export default function GlobalFeed({
                 href={prediction.url}
                 target="_blank"
                 rel="noreferrer"
-                className="block border-b border-slate-800/60 px-2.5 py-2.5 transition hover:bg-white/[0.025]"
+                className="block border-b border-[#1F1F1F] px-2.5 py-2.5 transition hover:bg-[#050505]"
               >
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <span className={`border px-1.5 py-0.5 font-mono text-[7px] tracking-[0.1em] ${predictionCategoryTone[prediction.category]}`}>
@@ -360,7 +360,7 @@ export default function GlobalFeed({
                 </p>
                 {prediction.yes !== null && prediction.no !== null ? (
                   <>
-                    <div className="mt-2 flex h-1 overflow-hidden bg-slate-800">
+                    <div className="mt-2 flex h-1 overflow-hidden bg-[#1F1F1F]">
                       <span
                         className="bg-emerald-400"
                         style={{ width: `${Math.max(0, Math.min(100, prediction.yes * 100))}%` }}

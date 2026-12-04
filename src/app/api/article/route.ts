@@ -5,8 +5,25 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const MAX_REDIRECTS = 5;
-const MAX_HTML_LENGTH = 2_000_000;
+const MAX_ARTICLE_URL_LENGTH = 2_048;
+const MAX_READER_TEXT_LENGTH = 1_500_000;
+const HTML_ENTITIES: Record<string, string> = {
+  nbsp: " ",
+  amp: "&",
+  quot: '"',
+  apos: "'",
+  lt: "<",
+  gt: ">",
+  mdash: "—",
+  ndash: "–",
+  rsquo: "'",
+  lsquo: "'",
+  rdquo: '"',
+  ldquo: '"',
+  hellip: "…",
+  copy: "©",
+  reg: "®",
+};
 
 function isPublicIpv4(address: string) {
   const octets = address.split(".").map(Number);
@@ -59,8 +76,7 @@ function isPublicArticleUrl(url: URL) {
   ) {
     return false;
   }
-  if (isIP(hostname) === 4 && !isPublicIpv4(hostname)) return false;
-  return true;
+  return isIP(hostname) !== 4 || isPublicIpv4(hostname);
 }
 
 async function assertPublicDnsResolution(url: URL) {
@@ -70,86 +86,69 @@ async function assertPublicDnsResolution(url: URL) {
   }
 }
 
-async function fetchArticleHtml(initialUrl: URL) {
-  let url = initialUrl;
-  for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount += 1) {
-    if (!isPublicArticleUrl(url)) {
-      throw new Error("Article URL or redirect is not a public HTTP(S) address.");
-    }
-    await assertPublicDnsResolution(url);
-    const response = await fetch(url, {
-      cache: "no-store",
-      redirect: "manual",
-      headers: {
-        "User-Agent": "Mozilla/5.0",
-        Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-      },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (response.status >= 300 && response.status < 400) {
-      const location = response.headers.get("location");
-      if (!location) throw new Error("Article source returned a redirect without a location.");
-      if (redirectCount === MAX_REDIRECTS) throw new Error("Article source exceeded the redirect limit.");
-      url = new URL(location, url);
-      continue;
-    }
-    if (!response.ok) throw new Error(`Article source returned HTTP ${response.status}.`);
-    const html = await response.text();
-    if (html.length > MAX_HTML_LENGTH) throw new Error("Article source is too large to process.");
-    return { html, finalUrl: url.toString() };
-  }
-  throw new Error("Article source exceeded the redirect limit.");
-}
-
 function decodeHtmlEntities(value: string) {
   return value
     .replace(/&#x([0-9a-f]+);?/gi, (_, code: string) => {
       const point = Number.parseInt(code, 16);
-      return point <= 0x10ffff ? String.fromCodePoint(point) : "";
+      return point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff)
+        ? String.fromCodePoint(point)
+        : "";
     })
     .replace(/&#(\d+);?/g, (_, code: string) => {
       const point = Number.parseInt(code, 10);
-      return point <= 0x10ffff ? String.fromCodePoint(point) : "";
+      return point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff)
+        ? String.fromCodePoint(point)
+        : "";
     })
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&apos;|&#39;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&mdash;/gi, "—")
-    .replace(/&ndash;/gi, "–")
-    .replace(/&rsquo;|&lsquo;/gi, "'")
-    .replace(/&rdquo;|&ldquo;/gi, '"');
+    .replace(/&([a-z]+);/gi, (entity, name: string) =>
+      HTML_ENTITIES[name.toLowerCase()] ?? entity,
+    )
+    .replace(/&([a-z]+);/gi, (entity, name: string) =>
+      HTML_ENTITIES[name.toLowerCase()] ?? entity,
+    );
 }
 
-function paragraphsFromHtml(html: string) {
-  const cleanedHtml = html.replace(
-    /<(script|style|noscript|nav|footer|header|aside)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,
-    " ",
-  );
-  const articleCandidates = [...cleanedHtml.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article\s*>/gi)]
-    .map((match) => match[1]);
-  const mainCandidates = [...cleanedHtml.matchAll(/<main\b[^>]*>([\s\S]*?)<\/main\s*>/gi)]
-    .map((match) => match[1]);
-  const candidates = articleCandidates.length > 0
-    ? articleCandidates
-    : mainCandidates.length > 0
-      ? mainCandidates
-      : [cleanedHtml];
-  const paragraphSets = candidates.map((candidate) =>
-    [...candidate.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p\s*>/gi)]
-      .map((match) =>
-        decodeHtmlEntities(match[1].replace(/<[^>]*>/g, " "))
-          .replace(/\s+/g, " ")
-          .trim(),
-      )
-      .filter(Boolean),
-  );
-  return paragraphSets.reduce(
-    (best, paragraphs) => (paragraphs.length > best.length ? paragraphs : best),
-    [] as string[],
-  );
+function cleanReaderText(text: string) {
+  const normalized = decodeHtmlEntities(text)
+    .replace(/<[^>]*>/g, " ")
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[*_`~]/g, "")
+    .replace(/\r/g, "")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+
+  const rawParagraphs = normalized
+    .split(/\n\s*\n/)
+    .map((paragraph) =>
+      paragraph
+        .split("\n")
+        .map((line) => line.trim().replace(/^#{1,6}\s*/, ""))
+        .filter((line) => (
+          line.length >= 60 &&
+          !/^\[.*\]\((https?:\/\/|mailto:)/i.test(line) &&
+          !/^(?:url source|markdown content|title|published time|website|home|menu)\s*:/i.test(line)
+        ))
+        .join(" "),
+    )
+    .filter((paragraph) => paragraph.length >= 60);
+
+  if (rawParagraphs.length >= 6 && rawParagraphs.length <= 10) return rawParagraphs;
+  const paragraphsToGroup = rawParagraphs.length < 6
+    ? rawParagraphs.flatMap((paragraph) =>
+        paragraph.match(/[^.!?]+[.!?]+(?:["')\]]*)|[^.!?]+$/g) ?? [paragraph],
+      ).map((sentence) => sentence.trim()).filter(Boolean)
+    : rawParagraphs;
+  if (paragraphsToGroup.length < 6) return rawParagraphs;
+
+  const groupCount = Math.min(10, paragraphsToGroup.length);
+  const grouped = Array.from({ length: groupCount }, () => [] as string[]);
+  paragraphsToGroup.forEach((paragraph, index) => {
+    grouped[Math.floor((index * grouped.length) / paragraphsToGroup.length)].push(paragraph);
+  });
+  return grouped
+    .map((paragraphs) => paragraphs.join(" "))
+    .filter(Boolean);
 }
 
 export async function GET(request: Request) {
@@ -157,6 +156,10 @@ export async function GET(request: Request) {
   if (!rawUrl) {
     return NextResponse.json({ error: "The url query parameter is required." }, { status: 400 });
   }
+  if (rawUrl.length > MAX_ARTICLE_URL_LENGTH) {
+    return NextResponse.json({ error: "The article URL is too long." }, { status: 400 });
+  }
+
   let articleUrl: URL;
   try {
     articleUrl = new URL(rawUrl);
@@ -168,9 +171,28 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { html, finalUrl } = await fetchArticleHtml(articleUrl);
+    await assertPublicDnsResolution(articleUrl);
+    const readerUrl = `https://r.jina.ai/${articleUrl.toString()}`;
+    const response = await fetch(readerUrl, {
+      cache: "no-store",
+      headers: {
+        Accept: "text/plain",
+        "User-Agent": "Mozilla/5.0",
+      },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) throw new Error(`Jina Reader returned HTTP ${response.status}.`);
+    const contentLength = Number(response.headers.get("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > MAX_READER_TEXT_LENGTH) {
+      throw new Error("Article text exceeds the processing limit.");
+    }
+    const text = await response.text();
+    if (text.length > MAX_READER_TEXT_LENGTH) {
+      throw new Error("Article text exceeds the processing limit.");
+    }
+
     return NextResponse.json(
-      { paragraphs: paragraphsFromHtml(html), sourceUrl: finalUrl },
+      { paragraphs: cleanReaderText(text), sourceUrl: articleUrl.toString() },
       { headers: { "Cache-Control": "no-store, max-age=0" } },
     );
   } catch (error) {

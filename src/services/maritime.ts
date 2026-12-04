@@ -28,7 +28,13 @@ const points = [
     id: "malacca",
     name: "Strait of Malacca",
     region: "SOUTHEAST ASIA",
-    coordinates: [103.5, 2.2],
+    coordinates: [102.65, 1.65],
+    corridor: [
+      [100.35, 3.15],
+      [101.4, 2.35],
+      [102.65, 1.65],
+      [103.85, 1.18],
+    ],
     dailyBaseline: 250,
     baselineSourceNote: "User-specified planning estimate (~250 vessels/day).",
     mix: [0.18, 0.38, 0.05, 0.39],
@@ -38,7 +44,14 @@ const points = [
     id: "hormuz",
     name: "Strait of Hormuz",
     region: "PERSIAN GULF",
-    coordinates: [56.5, 26.6],
+    coordinates: [56.35, 26.5],
+    corridor: [
+      [56.05, 26.28],
+      [56.2, 26.38],
+      [56.35, 26.5],
+      [56.52, 26.62],
+      [56.7, 26.72],
+    ],
     dailyBaseline: 115,
     baselineSourceNote: "User-specified planning estimate (~115 vessels/day).",
     mix: [0.42, 0.13, 0.19, 0.26],
@@ -48,7 +61,14 @@ const points = [
     id: "suez",
     name: "Suez Canal",
     region: "EGYPT",
-    coordinates: [32.3, 30.5],
+    coordinates: [32.35, 30.55],
+    corridor: [
+      [32.35, 29.98],
+      [32.35, 30.25],
+      [32.35, 30.55],
+      [32.35, 30.85],
+      [32.35, 31.18],
+    ],
     dailyBaseline: 65,
     baselineSourceNote: "User-specified planning estimate (~65 vessels/day).",
     mix: [0.14, 0.42, 0.06, 0.38],
@@ -58,7 +78,14 @@ const points = [
     id: "bab-el-mandeb",
     name: "Bab el-Mandeb",
     region: "RED SEA ENTRANCE",
-    coordinates: [43.3, 12.6],
+    coordinates: [43.35, 12.58],
+    corridor: [
+      [43.2, 12.42],
+      [43.28, 12.5],
+      [43.35, 12.58],
+      [43.43, 12.66],
+      [43.52, 12.74],
+    ],
     dailyBaseline: 50,
     baselineSourceNote: "Unverified model assumption (~50 vessels/day).",
     mix: [0.16, 0.4, 0.08, 0.36],
@@ -68,7 +95,14 @@ const points = [
     id: "panama",
     name: "Panama Canal",
     region: "CENTRAL AMERICA",
-    coordinates: [-79.7, 9.1],
+    coordinates: [-79.88, 9.02],
+    corridor: [
+      [-79.93, 8.92],
+      [-79.9, 8.98],
+      [-79.88, 9.02],
+      [-79.84, 9.08],
+      [-79.8, 9.14],
+    ],
     dailyBaseline: 35,
     baselineSourceNote: "Unverified model assumption (~35 vessels/day).",
     mix: [0.09, 0.46, 0.02, 0.43],
@@ -172,10 +206,13 @@ function modeledVessels(now: number): VesselTelemetry[] {
   ];
   return points.flatMap((point, pointIndex) =>
     Array.from({ length: 5 }, (_, vesselIndex) => {
-      const progress =
-        ((now / 1000 / 90 + vesselIndex / 5 + pointIndex / 7) % 1) - 0.5;
-      const angle = pointIndex % 2 === 0 ? 0 : Math.PI / 2;
-      const offset = progress * 0.75;
+      const progress = (
+        (now / 1000 / 90 + vesselIndex / 5 + pointIndex / 7) % 1
+      ) * (point.corridor.length - 1);
+      const segment = Math.min(Math.floor(progress), point.corridor.length - 2);
+      const segmentProgress = progress - segment;
+      const start = point.corridor[segment];
+      const end = point.corridor[segment + 1];
       const type = vesselTypes[(vesselIndex + pointIndex + minute) % vesselTypes.length];
       return {
         id: `MODEL-${point.id}-${vesselIndex + 1}`,
@@ -183,11 +220,11 @@ function modeledVessels(now: number): VesselTelemetry[] {
         type,
         chokepointId: point.id,
         coordinates: [
-          point.coordinates[0] + Math.cos(angle) * offset,
-          point.coordinates[1] + Math.sin(angle) * offset,
+          start[0] + (end[0] - start[0]) * segmentProgress,
+          start[1] + (end[1] - start[1]) * segmentProgress,
         ] as [number, number],
         speedKnots: 0,
-        course: angle === 0 ? 90 : 0,
+        course: Math.atan2(end[0] - start[0], end[1] - start[1]) * (180 / Math.PI),
         timestamp: now,
         mode: "MODELED" as const,
       };

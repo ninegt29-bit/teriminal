@@ -586,7 +586,7 @@ export default function Home() {
   ];
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#030508] text-slate-200">
+    <main className="relative h-screen w-screen overflow-hidden bg-[#000000] text-slate-200">
       <MapViewport
         onCountrySelect={handleCountrySelect}
         onChokepointSelect={handleChokepointSelect}
@@ -646,7 +646,7 @@ export default function Home() {
         refreshingNews={globalNewsRefreshing}
       />
       {globalNewsNotice && !globalNewsLive && mode === "Geopolitics" && !profile && (
-        <div className="absolute bottom-12 left-3 z-10 max-w-[340px] border border-amber-400/20 bg-[#0A0F1C]/90 px-2.5 py-1.5 font-mono text-[8px] text-amber-200/80 md:left-5">
+        <div className="absolute bottom-12 left-3 z-10 max-w-[340px] border border-amber-400/20 bg-[#050505]/95 px-2.5 py-1.5 font-mono text-[8px] text-amber-200/80 md:left-5">
           {globalNewsNotice}
         </div>
       )}
@@ -714,7 +714,7 @@ export default function Home() {
         />
       )}
       {predictionNotice && mode === "Markets" && (
-        <div className="absolute bottom-12 left-3 z-10 max-w-[340px] border border-amber-400/20 bg-[#0A0F1C]/90 px-2.5 py-1.5 font-mono text-[8px] text-amber-200/80 md:left-5">
+        <div className="absolute bottom-12 left-3 z-10 max-w-[340px] border border-amber-400/20 bg-[#050505]/95 px-2.5 py-1.5 font-mono text-[8px] text-amber-200/80 md:left-5">
           {predictionNotice}
         </div>
       )}

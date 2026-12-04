@@ -14,7 +14,7 @@ const MapCanvas = dynamic<MapCanvasProps>(
   {
     ssr: false,
     loading: () => (
-      <div className="absolute inset-0 grid place-items-center bg-[#030508]">
+      <div className="absolute inset-0 grid place-items-center bg-[#000000]">
         <div className="font-mono text-[11px] tracking-[0.3em] text-sky-400">
           INITIALIZING GEOSPATIAL ENGINE
         </div>

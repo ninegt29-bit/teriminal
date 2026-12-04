@@ -16,7 +16,7 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: #05080f;
+  background: #000000;
 }
 
 body {
@@ -31,13 +31,13 @@ body::after {
   inset: 0;
   opacity: 0.3;
   background-image:
-    linear-gradient(rgba(148, 163, 184, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.018) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.012) 1px, transparent 1px),
     repeating-linear-gradient(
       0deg,
       transparent 0,
       transparent 3px,
-      rgba(148, 163, 184, 0.018) 4px
+      rgba(255, 255, 255, 0.014) 4px
     );
   background-size: 32px 32px, 32px 32px, 100% 4px;
 }
@@ -56,8 +56,8 @@ button {
 }
 
 .hud-panel {
-  background: rgba(6, 10, 19, 0.9);
-  border: 1px solid rgba(30, 41, 59, 0.9);
+  background: rgba(0, 0, 0, 0.96);
+  border: 1px solid #1f1f1f;
   border-radius: 2px;
   backdrop-filter: blur(24px);
   box-shadow: 0 12px 42px rgba(0, 0, 0, 0.25);
@@ -75,8 +75,8 @@ button {
 
 .globe-map .maplibregl-ctrl-attrib {
   margin: 0 12px 43px 0;
-  border: 1px solid rgba(51, 65, 85, 0.65);
-  background: rgba(10, 15, 28, 0.72);
+  border: 1px solid #1f1f1f;
+  background: rgba(0, 0, 0, 0.9);
   color: #64748b;
   font: 9px "JetBrains Mono", Consolas, monospace;
 }
@@ -89,17 +89,17 @@ button {
   background: radial-gradient(
     ellipse at center,
     transparent 42%,
-    rgba(2, 4, 8, 0.16) 72%,
-    rgba(2, 4, 8, 0.58) 100%
+    rgba(0, 0, 0, 0.16) 72%,
+    rgba(0, 0, 0, 0.58) 100%
   );
 }
 
 .map-atmosphere {
   background: radial-gradient(
     circle at 50% 50%,
-    rgba(14, 165, 233, 0.14) 0%,
-    rgba(2, 6, 23, 0.95) 55%,
-    #010306 100%
+    rgba(5, 5, 5, 0.08) 0%,
+    rgba(0, 0, 0, 0.95) 55%,
+    #000000 100%
   );
   -webkit-mask-image: radial-gradient(
     circle at center,
