@@ -507,7 +507,7 @@ export default function MapCanvas({
         type: "circle",
         source: "vessel-telemetry",
         paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 3.2, 7, 5.2],
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 9, 7, 12],
           "circle-color": [
             "match",
             ["get", "type"],
@@ -523,7 +523,7 @@ export default function MapCanvas({
             "#EAB308",
             "#94A3B8",
           ],
-          "circle-opacity": 0.28,
+          "circle-opacity": 0.34,
           "circle-blur": 0.9,
         },
       });
@@ -532,7 +532,7 @@ export default function MapCanvas({
         type: "circle",
         source: "vessel-telemetry",
         paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 2, 7, 4],
+          "circle-radius": 6,
           "circle-color": [
             "match",
             ["get", "type"],
@@ -548,19 +548,9 @@ export default function MapCanvas({
             "#EAB308",
             "#94A3B8",
           ],
-          "circle-stroke-color": [
-            "case",
-            ["==", ["get", "mode"], "MODELED"],
-            "#fbbf24",
-            "#000000",
-          ],
-          "circle-stroke-width": 1.2,
-          "circle-stroke-opacity": [
-            "case",
-            ["==", ["get", "mode"], "MODELED"],
-            0.72,
-            1,
-          ],
+          "circle-stroke-color": "#FFFFFF",
+          "circle-stroke-width": 0.8,
+          "circle-stroke-opacity": 0.9,
           "circle-opacity": [
             "case",
             ["==", ["get", "mode"], "MODELED"],
@@ -580,13 +570,14 @@ export default function MapCanvas({
         layout: {
           "text-field": "▲",
           "text-font": ["Open Sans Regular"],
-          "text-size": ["interpolate", ["linear"], ["zoom"], 2, 8, 6, 13],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 2, 6, 6, 9],
           "text-rotate": ["get", "heading"],
           "text-rotation-alignment": "map",
           "text-allow-overlap": true,
         },
         paint: {
-          "text-color": "#38BDF8",
+          "text-color": "#C4B5FD",
+          "text-opacity": 0.65,
           "text-halo-color": "#000000",
           "text-halo-width": 1.5,
         },
@@ -604,7 +595,8 @@ export default function MapCanvas({
           "text-allow-overlap": true,
         },
         paint: {
-          "text-color": "#bae6fd",
+          "text-color": "#C4B5FD",
+          "text-opacity": 0.65,
           "text-halo-color": "#000000",
           "text-halo-width": 1,
         },
@@ -655,14 +647,13 @@ export default function MapCanvas({
           );
         }
         if (map.getLayer("vessel-glow")) {
-          map.setPaintProperty("vessel-glow", "circle-radius", 3 + pulse * 1.2);
+          map.setPaintProperty("vessel-glow", "circle-radius", 9 + pulse * 2);
         }
         if (map.getLayer("vessel-markers")) {
-          map.setPaintProperty("vessel-markers", "circle-radius", 1.5 + pulse * 0.5);
           map.setPaintProperty(
             "vessel-markers",
             "circle-stroke-width",
-            1 + pulse * 0.8,
+            0.8 + pulse * 0.2,
           );
         }
       }, 300);

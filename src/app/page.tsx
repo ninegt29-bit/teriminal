@@ -8,6 +8,7 @@ import HeaderBar from "@/components/hud/HeaderBar";
 import IntelligenceDrawer from "@/components/hud/IntelligenceDrawer";
 import MaritimeDrawer from "@/components/hud/MaritimeDrawer";
 import MarketsPanel from "@/components/hud/MarketsPanel";
+import MarketsMacroView from "@/components/hud/MarketsMacroView";
 import MacroCatalystStrip from "@/components/hud/MacroCatalystStrip";
 import TelemetryBar from "@/components/hud/TelemetryBar";
 import MapViewport from "@/components/map/MapViewport";
@@ -451,35 +452,6 @@ export default function Home() {
     }
   }, []);
 
-  const handleGlobalSelect = (item: NewsItem) => {
-    if (activeTab !== "NEWS TERMINAL") setMode("Geopolitics");
-    if (item.location) {
-      setFlyToRequest({ center: item.location, zoom: 3.4, pitch: 35 });
-    }
-    if (item.iso2 || item.countryName !== "Global Intelligence") {
-      void loadCountryIntel(item.countryName, item.iso2, "", item.location ?? undefined);
-      setSelectedGlobalId(item.id);
-      setSelectedBrief(item);
-    } else {
-      countryRequest.current?.abort();
-      setProfile({
-        ...getCountryProfile(item.countryName, ""),
-        capital: "N/A",
-        region: "GLOBAL",
-        population: "N/A",
-        gdp: "N/A",
-        summary: "This intelligence signal is not associated with a single country.",
-      });
-      setProfileNotice(undefined);
-      setSelectedGlobalId(item.id);
-      setCountryBriefs([item]);
-      setCountryNewsSource(globalNewsSource);
-      setCountryNewsLive(globalNewsLive);
-      setCountryNewsNotice(globalNewsNotice);
-      setSelectedBrief(item);
-    }
-  };
-
   const handleCountrySelect = (
     name: string,
     iso2: string,
@@ -647,19 +619,11 @@ export default function Home() {
         onSelectMode={handleModeSelect}
         onSearch={handleSearch}
       />
-      {activeTab === "GLOBE RADAR" && <GlobalFeed
-        items={globalBriefs}
-        selectedId={selectedGlobalId}
-        onSelect={handleGlobalSelect}
-        predictions={predictions}
-        source={globalNewsSource}
-        degraded={!globalNewsLive}
-        predictionSource={predictionSource}
-        predictionDegraded={!predictionLive}
-        onRefreshNews={() => void refreshGlobalNews()}
-        onCategoryChange={(category) => void loadGlobalNewsCategory(category)}
-        refreshingNews={globalNewsRefreshing}
-      />}
+      {activeTab === "GLOBE RADAR" && (
+        <div className="absolute left-1/2 top-[5.5rem] z-20 w-[min(520px,calc(100vw-24px))] -translate-x-1/2 md:top-[3.5rem]">
+          <MacroCatalystStrip />
+        </div>
+      )}
       {activeTab === "NEWS TERMINAL" && (
         <div className="absolute inset-x-0 bottom-[42px] top-20 z-10 grid min-h-0 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] md:top-12 md:grid-cols-[minmax(280px,40%)_minmax(0,1fr)] md:grid-rows-1">
           <GlobalFeed
@@ -678,6 +642,7 @@ export default function Home() {
             onCategoryChange={(category) => void loadGlobalNewsCategory(category)}
             refreshingNews={globalNewsRefreshing}
             layout="terminal"
+            notice={globalNewsNotice}
           />
           <IntelligenceDrawer
             profile={null}
@@ -689,11 +654,6 @@ export default function Home() {
             onClose={() => setSelectedBrief(null)}
             layout="terminal"
           />
-        </div>
-      )}
-      {activeTab === "GLOBE RADAR" && globalNewsNotice && !globalNewsLive && mode === "Geopolitics" && !profile && (
-        <div className="absolute bottom-12 left-3 z-10 max-w-[340px] border border-amber-400/20 bg-[#050505]/95 px-2.5 py-1.5 font-mono text-[8px] text-amber-200/80 md:left-5">
-          {globalNewsNotice}
         </div>
       )}
       {activeTab === "GLOBE RADAR" && mode === "Geopolitics" && (
@@ -749,20 +709,15 @@ export default function Home() {
         />
       )}
       {activeTab === "MARKETS & MACRO" && (
-        <section className="absolute inset-x-4 bottom-[50px] top-[60px] z-10 flex min-h-0 flex-col gap-3 md:inset-x-8 md:top-[68px]">
-          <MacroCatalystStrip />
-          <MarketsPanel
+        <MarketsMacroView
             quotes={quotes}
             source={marketSource}
             live={marketLive}
             notice={marketNotice}
-            onClose={() => setActiveTab("GLOBE RADAR")}
-            layout="dashboard"
             predictions={predictions}
             predictionSource={predictionSource}
+            predictionNotice={predictionNotice}
           />
-          {predictionNotice && <p className="font-mono text-[8px] text-amber-200/80">{predictionNotice}</p>}
-        </section>
       )}
       {activeTab === "MARITIME INTEL" && selectedChokepoint && (
         <section className="absolute inset-x-4 bottom-[50px] top-[60px] z-10 min-h-0 md:inset-x-auto md:right-5 md:top-[68px] md:w-[390px]">

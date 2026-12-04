@@ -109,7 +109,49 @@ export default function IntelligenceDrawer({
               <article className="max-w-3xl space-y-5 text-[14px] leading-[1.9] text-slate-300">
                 {articleParagraphs?.length
                   ? articleParagraphs.map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 24)}`}>{cleanSummaryText(paragraph)}</p>)
-                  : <p>{cleanSummaryText((selectedBrief.article || selectedBrief.summary).replace(/^RSS excerpt:\s*/i, ""))}</p>}
+                  : (
+                    <section className="space-y-4 border border-[#1F1F1F] bg-[#050505] p-4">
+                      <div>
+                        <h3 className="font-mono text-[8px] tracking-[0.12em] text-slate-500">INTELLIGENCE SUMMARY</h3>
+                        <p className="mt-2 text-[13px] leading-[1.8] text-slate-300">
+                          {cleanSummaryText((selectedBrief.article || selectedBrief.summary).replace(/^RSS excerpt:\s*/i, "")) || "No public article text or feed summary was provided."}
+                        </p>
+                      </div>
+                      <dl className="grid gap-3 border-t border-[#1F1F1F] pt-3 sm:grid-cols-2">
+                        <div>
+                          <dt className="font-mono text-[8px] tracking-[0.1em] text-slate-600">SOURCE</dt>
+                          <dd className="mt-1 text-[10px] text-slate-300">{selectedBrief.source}</dd>
+                        </div>
+                        <div>
+                          <dt className="font-mono text-[8px] tracking-[0.1em] text-slate-600">MARKET SENTIMENT</dt>
+                          <dd className={`mt-1 text-[10px] ${selectedBrief.sentiment === "NEGATIVE" ? "text-rose-300" : selectedBrief.sentiment === "POSITIVE" ? "text-emerald-300" : "text-slate-300"}`}>
+                            {selectedBrief.sentiment ?? "NEUTRAL"}
+                          </dd>
+                        </div>
+                      </dl>
+                      <div className="border-t border-[#1F1F1F] pt-3">
+                        <h3 className="font-mono text-[8px] tracking-[0.12em] text-slate-500">AFFECTED ASSETS</h3>
+                        {selectedBrief.impactAssets?.length ? (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {selectedBrief.impactAssets.map((asset) => (
+                              <span key={asset} className="border border-sky-400/20 px-2 py-1 font-mono text-[8px] text-sky-200">{asset}</span>
+                            ))}
+                          </div>
+                        ) : <p className="mt-1 text-[10px] text-slate-500">No direct asset mapping available.</p>}
+                      </div>
+                      <div className="border-t border-[#1F1F1F] pt-3">
+                        <h3 className="font-mono text-[8px] tracking-[0.12em] text-slate-500">MACRO IMPACT ANALYSIS</h3>
+                        <ul className="mt-2 list-disc space-y-2 pl-4 text-[11px] leading-[1.7] text-slate-300">
+                          {selectedBrief.impact
+                            .split(/(?:;\s*|\.\s+)/)
+                            .map((point) => point.trim())
+                            .filter(Boolean)
+                            .map((point, index) => <li key={`${index}-${point.slice(0, 24)}`}>{cleanSummaryText(point)}</li>)}
+                          {selectedBrief.impact.trim().length === 0 && <li>Impact assessment is not available for this story.</li>}
+                        </ul>
+                      </div>
+                    </section>
+                  )}
               </article>
               {Boolean(selectedBrief.relatedSources?.length) && (
                 <section className="mt-6 max-w-3xl border-t border-[#1F1F1F] pt-3">

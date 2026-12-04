@@ -326,8 +326,7 @@ export async function GET() {
       seenQuestions.add(key);
       return true;
     }),
-  ]
-    .slice(0, 60);
+  ];
   if (predictions.length > 0) {
     return NextResponse.json(
       {

@@ -21,6 +21,7 @@ type Props = {
   onCategoryChange: (category: NewsFilter) => void;
   refreshingNews: boolean;
   layout?: "floating" | "terminal";
+  notice?: string;
 };
 
 type NewsFilter = "ALL" | NewsFeedCategory;
@@ -74,6 +75,7 @@ export default function GlobalFeed({
   onCategoryChange,
   refreshingNews,
   layout = "floating",
+  notice,
 }: Props) {
   const [view, setView] = useState<"signals" | "predictions">("signals");
   const [newsFilter, setNewsFilter] = useState<NewsFilter>("ALL");
@@ -163,6 +165,12 @@ export default function GlobalFeed({
           </div>
         </div>
       </section>
+
+      {layout === "terminal" && notice && (
+        <p className="border-b border-amber-400/20 bg-[#050505] px-2.5 py-2 font-mono text-[8px] leading-relaxed text-amber-200/80">
+          {notice}
+        </p>
+      )}
 
       <div className="flex items-center border-b border-[#1F1F1F] px-2.5 pt-1.5">
         {layout === "floating" && (["signals", "predictions"] as const).map((tab) => (
