@@ -1,7 +1,11 @@
 "use client";
 
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
-import type { MarketQuote, PredictionMarket } from "@/types/intelligence";
+import type {
+  MarketQuote,
+  PredictionMarket,
+  WhaleTransaction,
+} from "@/types/intelligence";
 import { formatPrice, Sparkline } from "@/components/hud/MarketsPanel";
 
 type Props = {
@@ -12,6 +16,10 @@ type Props = {
   predictions: PredictionMarket[];
   predictionSource: string;
   predictionNotice?: string;
+  whaleTransactions: WhaleTransaction[];
+  whaleLive: boolean;
+  whaleSource: string;
+  whaleNotice?: string;
 };
 
 const marketGroups: {
@@ -77,6 +85,10 @@ export default function MarketsMacroView({
   predictions,
   predictionSource,
   predictionNotice,
+  whaleTransactions,
+  whaleLive,
+  whaleSource,
+  whaleNotice,
 }: Props) {
   const polymarketAvailable = predictionSource.includes("POLYMARKET");
   const polymarketPredictions = polymarketAvailable
@@ -137,6 +149,50 @@ export default function MarketsMacroView({
               </section>
             ))}
           </div>
+
+          <section className="mt-4 border border-[#1F1F1F]">
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F1F] bg-[#050505] px-3 py-3">
+              <div>
+                <p className="font-mono text-[8px] tracking-[0.14em] text-sky-300">ON-CHAIN MONITOR</p>
+                <h2 className="mt-1 text-[12px] font-medium text-slate-100">WHALE &amp; INSTITUTIONAL WALLET TRACKER</h2>
+              </div>
+              <span className={`font-mono text-[7px] ${whaleLive ? "text-emerald-300" : "text-amber-300"}`}>
+                {whaleLive ? `LIVE / ${whaleSource}` : `STALE / ${whaleSource}`}
+              </span>
+            </header>
+            {whaleNotice && <p className="border-b border-amber-400/20 px-3 py-2 font-mono text-[8px] text-amber-200/80">{whaleNotice}</p>}
+            <div className="divide-y divide-[#1F1F1F]">
+              {whaleTransactions.map((transaction) => {
+                const flowTone =
+                  transaction.flowType === "COLD STORAGE"
+                    ? "border-emerald-400/30 text-emerald-300"
+                    : transaction.flowType === "EXCHANGE INFLOW"
+                      ? "border-rose-400/30 text-rose-300"
+                      : "border-sky-400/25 text-sky-200";
+                return (
+                  <div key={transaction.hash} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`border px-1.5 py-0.5 font-mono text-[7px] ${flowTone}`}>{transaction.flowType}</span>
+                        <span className="font-mono text-[8px] text-slate-500">{transaction.hash}</span>
+                      </div>
+                      <div className="mt-1.5 font-mono text-[9px] text-slate-300">{transaction.amount}</div>
+                    </div>
+                    <span className="text-right font-mono text-[10px] tabular-nums text-slate-100">{transaction.usdValue}</span>
+                    <span className="col-start-2 text-right font-mono text-[7px] text-slate-600 sm:col-start-auto">{transaction.timestamp}</span>
+                  </div>
+                );
+              })}
+              {whaleTransactions.length === 0 && (
+                <p className="px-3 py-5 font-mono text-[8px] text-slate-500">
+                  {whaleLive ? "NO UNCONFIRMED BTC TRANSACTIONS ABOVE $500K." : "LIVE WHALE DATA UNAVAILABLE."}
+                </p>
+              )}
+            </div>
+            <p className="border-t border-[#1F1F1F] px-3 py-2 font-mono text-[7px] leading-relaxed text-slate-600">
+              SOURCE: {whaleSource}. Public mempool data cannot reliably identify exchange or cold-storage ownership; transactions are shown as unattributed transfers.
+            </p>
+          </section>
         </section>
 
         <aside className="col-span-12 min-w-0 border border-[#1F1F1F] lg:sticky lg:top-0 lg:col-span-4 lg:flex lg:max-h-[calc(100vh-8rem)] lg:flex-col lg:overflow-hidden">

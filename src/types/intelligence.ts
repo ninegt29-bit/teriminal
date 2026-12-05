@@ -25,6 +25,7 @@ export type NewsItem = {
   location: [number, number] | null;
   summary: string;
   article: string;
+  fullContent?: string;
   url?: string;
   impact: string;
   source: string;
@@ -66,6 +67,23 @@ export type MarketQuote = {
   history: number[];
   timestamp: number;
   source: "YAHOO FINANCE" | "COINGECKO";
+};
+
+export type WhaleTransaction = {
+  hash: string;
+  asset: "BTC";
+  amount: string;
+  usdValue: string;
+  flowType: "EXCHANGE INFLOW" | "COLD STORAGE" | "WHALE TRANSFER";
+  timestamp: string;
+};
+
+export type WhalesResponse = {
+  transactions: WhaleTransaction[];
+  source: string;
+  live: boolean;
+  notice?: string;
+  updatedAt: string;
 };
 
 export type PredictionMarket = {

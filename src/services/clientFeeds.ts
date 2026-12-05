@@ -7,6 +7,7 @@ import type {
   NewsFeedCategory,
   PredictionsResponse,
   SearchLocation,
+  WhalesResponse,
 } from "@/types/intelligence";
 
 async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
@@ -69,6 +70,12 @@ export function getMaritimeSnapshot(
 
 export function getLiveFlights(signal?: AbortSignal): Promise<FlightResponse> {
   return getJSON("/api/flights", signal);
+}
+
+export function getWhaleTransactions(
+  signal?: AbortSignal,
+): Promise<WhalesResponse> {
+  return getJSON("/api/whales", signal);
 }
 
 export async function searchLocation(

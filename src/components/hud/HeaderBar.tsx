@@ -110,7 +110,7 @@ export default function HeaderBar({
 
       <form
         onSubmit={submitSearch}
-        className="absolute left-[38%] hidden h-7 w-[clamp(210px,21vw,290px)] -translate-x-1/2 items-center border border-[#1F1F1F] bg-[#050505]/95 px-2 md:flex"
+        className="absolute left-[28%] hidden h-7 w-[clamp(190px,15vw,230px)] -translate-x-1/2 items-center border border-[#1F1F1F] bg-[#050505]/95 px-2 md:flex"
       >
         {searching ? (
           <LoaderCircle size={13} className="mr-2 shrink-0 animate-spin text-sky-400" />
@@ -140,7 +140,25 @@ export default function HeaderBar({
         )}
       </form>
 
-      <nav className="absolute left-0 top-12 flex w-full justify-start gap-0.5 overflow-x-auto border-b border-[#1F1F1F] bg-black px-1 py-1 sm:justify-center lg:left-[62%] lg:top-1/2 lg:w-auto lg:-translate-x-1/2 lg:-translate-y-1/2 lg:border-0 lg:bg-transparent">
+      <div
+        role="group"
+        aria-label="Vessel category colors"
+        className="absolute left-[40%] top-1/2 hidden -translate-y-1/2 grid-cols-2 gap-x-2 gap-y-1 font-mono text-[6px] tracking-[0.03em] text-slate-400 xl:grid"
+      >
+        {[
+          ["#F97316", "TANKER"],
+          ["#38BDF8", "CONTAINER"],
+          ["#10B981", "LNG"],
+          ["#EAB308", "BULK"],
+        ].map(([color, label]) => (
+          <span key={label} className="flex items-center gap-1 whitespace-nowrap">
+            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
+            {label}
+          </span>
+        ))}
+      </div>
+
+      <nav className="absolute left-0 top-12 flex w-full justify-start gap-0.5 overflow-x-auto border-b border-[#1F1F1F] bg-black px-1 py-1 sm:justify-center lg:left-[76%] lg:top-1/2 lg:w-auto lg:-translate-x-1/2 lg:-translate-y-1/2 lg:border-0 lg:bg-transparent">
         {tabs.map((tab) => {
           const active = activeTab === tab;
           return (

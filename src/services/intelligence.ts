@@ -117,44 +117,11 @@ const AL_JAZEERA_RSS: RssProvider = {
   name: "AL JAZEERA RSS",
   url: "https://www.aljazeera.com/xml/rss/all.xml",
 };
-type NewsPillar = "GEOPOLITICS" | "COMMODITIES" | "MACRO" | "MARITIME";
-const globalNewsStreams: Array<{
-  pillar: NewsPillar;
-  query: string;
-}> = [
-  {
-    pillar: "GEOPOLITICS",
-    query:
-      "geopolitics OR sanctions OR tariffs OR military conflict OR Strait of Hormuz OR Red Sea OR shipping when:1d",
-  },
-  {
-    pillar: "COMMODITIES",
-    query:
-      "(Brent crude OR WTI oil OR gold price OR silver OR Bitcoin OR crypto OR S&P 500 OR Nasdaq OR dollar OR yen) when:1d",
-  },
-  {
-    pillar: "MACRO",
-    query:
-      "(CPI OR PPI OR inflation OR GDP OR Federal Reserve OR interest rates OR payrolls OR jobs report OR central bank OR Treasury) when:2d",
-  },
-  {
-    pillar: "MARITIME",
-    query:
-      "(shipping OR supply chain OR Strait of Malacca OR Red Sea OR Suez Canal) when:2d",
-  },
-];
-const categoryQueries: Record<NewsFeedCategory, string> = {
-  GEOPOLITICS: "(geopolitics OR sanctions OR tariffs OR conflict OR war) when:1d",
-  "CENTRAL BANKS": "(FOMC OR central bank OR Federal Reserve OR Powell OR interest rates OR Treasury) when:2d",
-  "CPI & INFLATION": "(CPI OR PPI OR inflation OR consumer prices) when:2d",
-  "GDP & LABOR": "(GDP OR payrolls OR jobs report OR unemployment OR labor market) when:2d",
-  "OIL & ENERGY": "(Brent OR WTI OR OPEC OR crude oil OR energy) when:1d",
-  "GOLD & METALS": "(gold OR silver OR bullion OR precious metals) when:1d",
-  EQUITIES: "(Nasdaq OR S&P 500 OR Dow Jones OR equities OR stocks) when:1d",
-  "FX & CURRENCIES": "(foreign exchange OR dollar OR euro OR yen OR currency markets) when:1d",
-  CRYPTO: "(Bitcoin OR cryptocurrency OR Ethereum OR crypto markets) when:1d",
-  MARITIME: "(shipping OR tanker OR Strait of Hormuz OR Malacca OR Suez OR Red Sea) when:2d",
+const CNBC_FINANCE_RSS: RssProvider = {
+  name: "CNBC FINANCE RSS",
+  url: "https://www.cnbc.com/id/10000664/device/rss/rss.html",
 };
+const directNewsProviders = [BBC_WORLD_RSS, AL_JAZEERA_RSS, CNBC_FINANCE_RSS];
 const countryAliases: Record<string, string[]> = {
   "united states": ["u s", "usa", "america", "washington", "white house"],
   "united kingdom": ["uk", "britain", "british", "london"],
@@ -391,50 +358,6 @@ function parseRss(
   );
 }
 
-function googleNewsUrl(request: LiveNewsRequest) {
-  const country = request.country?.replace(/["\r\n]/g, " ").trim();
-  const topic = request.topic?.replace(/["\r\n]/g, " ").trim();
-  const query = topic
-    ? `"${topic}" (shipping OR maritime OR port OR vessel)`
-    : country
-      ? `"${country}"`
-      : "(geopolitics OR trade OR tariffs OR maritime OR sanctions OR energy OR central banks OR conflict)";
-  const url = new URL("https://news.google.com/rss/search");
-  url.searchParams.set("q", query);
-  url.searchParams.set("hl", "en-US");
-  url.searchParams.set("gl", "US");
-  url.searchParams.set("ceid", "US:en");
-  return url.toString();
-}
-
-function googleNewsSearchUrl(query: string) {
-  const url = new URL("https://news.google.com/rss/search");
-  url.searchParams.set("q", query);
-  url.searchParams.set("hl", "en-US");
-  url.searchParams.set("gl", "US");
-  url.searchParams.set("ceid", "US:en");
-  return url.toString();
-}
-
-function classifyNewsPillar(
-  headline: string,
-  fallback: NewsPillar,
-): NewsPillar {
-  if (/shipping|supply chain|strait|red sea|suez canal|maritime|port|vessel/i.test(headline)) {
-    return "MARITIME";
-  }
-  if (/brent|wti|crude|oil|gold|bitcoin|\bS&P 500\b|commodity|commodities/i.test(headline)) {
-    return "COMMODITIES";
-  }
-  if (/cpi|ppi|inflation|\bgdp\b|federal reserve|interest rate|payroll|employment|central bank/i.test(headline)) {
-    return "MACRO";
-  }
-  if (/geopolit|sanction|tariff|military conflict|war|ceasefire|diplomac/i.test(headline)) {
-    return "GEOPOLITICS";
-  }
-  return fallback;
-}
-
 async function fetchRss(
   provider: RssProvider,
   request: LiveNewsRequest,
@@ -505,143 +428,53 @@ export async function searchLiveNews(
   }
   if (cached) getNewsCache().delete(key);
 
-  if (!normalizedRequest.country && !normalizedRequest.topic && normalizedRequest.category) {
-    const provider: RssProvider = {
-      name: `GOOGLE NEWS // ${normalizedRequest.category}`,
-      url: googleNewsSearchUrl(categoryQueries[normalizedRequest.category]),
-    };
-    try {
-      const items = await fetchRss(provider, normalizedRequest, false);
-      return rememberLiveResult(
-        key,
-        items.filter((item) => item.feedCategory === normalizedRequest.category),
-        provider.name,
-        30,
-      );
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Category news stream is unavailable.";
-      console.warn(`Google News ${normalizedRequest.category} stream failed.`, error);
-      return {
-        items: [],
-        source: provider.name,
-        live: false,
-        notice: message,
-        updatedAt: new Date().toISOString(),
-      };
-    }
-  }
-
-  if (!normalizedRequest.country && !normalizedRequest.topic) {
-    const streamResults = await Promise.allSettled(
-      globalNewsStreams.map(async (stream) => {
-        const provider: RssProvider = {
-          name: `GOOGLE NEWS // ${stream.pillar}`,
-          url: googleNewsSearchUrl(stream.query),
-        };
-        const items = await fetchRss(provider, normalizedRequest, false);
-        return items.map((item) => ({
-          ...item,
-          classification: classifyNewsPillar(item.headline, stream.pillar),
-          feedCategory: classifyFeedCategory(`${item.headline} ${item.summary}`),
-          impactAssets: detectImpactAssets(`${item.headline} ${item.summary}`),
-        }));
-      }),
-    );
-    const errors: string[] = [];
-    const uniqueItems = new Map<string, NewsItem>();
-    for (const [index, result] of streamResults.entries()) {
-      if (result.status === "rejected") {
-        const message =
-          result.reason instanceof Error
-            ? result.reason.message
-            : `${globalNewsStreams[index].pillar} news stream failed.`;
-        errors.push(`${globalNewsStreams[index].pillar}: ${message}`);
-        console.warn(
-          `Google News ${globalNewsStreams[index].pillar} stream failed.`,
-          result.reason,
-        );
-        continue;
-      }
-      for (const item of result.value) {
-        const key = normalizeText(item.headline);
-        if (key && !uniqueItems.has(key)) uniqueItems.set(key, item);
-      }
-    }
-
-    const items = [...uniqueItems.values()].sort(
-      (left, right) =>
-        (right.publishedTimestamp ?? 0) - (left.publishedTimestamp ?? 0),
-    );
-    if (items.length > 0) {
-      const liveStreamCount = streamResults.filter(
-        (result) => result.status === "fulfilled" && result.value.length > 0,
-      ).length;
-      return rememberLiveResult(
-        key,
-        items,
-        `GOOGLE NEWS // ${liveStreamCount}/4 STREAMS`,
-        30,
-      );
-    }
-
-    return {
-      items: [],
-      source: "GOOGLE NEWS STREAMS UNAVAILABLE",
-      live: false,
-      notice: errors.join(" ") || "Google News streams returned no articles.",
-      updatedAt: new Date().toISOString(),
-    };
-  }
-
-  const googleProvider = {
-    name: "GOOGLE NEWS RSS",
-    url: googleNewsUrl(normalizedRequest),
-  };
   const errors: string[] = [];
-  try {
-    const items = await fetchRss(googleProvider, normalizedRequest, false);
-    if (items.length > 0) {
-      return rememberLiveResult(key, items, googleProvider.name);
-    }
-    errors.push("Google News RSS returned no matching articles.");
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Google News RSS is unavailable.";
-    errors.push(message);
-    console.warn("Primary live news provider unavailable.", message);
-  }
-
-  const fallbackResults = await Promise.all(
-    [BBC_WORLD_RSS, AL_JAZEERA_RSS].map(async (provider) => {
-      try {
-        return {
-          provider,
-          items: await fetchRss(provider, normalizedRequest, true),
-        };
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : `${provider.name} unavailable.`;
-        errors.push(message);
-        console.warn("Fallback live news provider unavailable.", message);
-        return { provider, items: [] as NewsItem[] };
-      }
-    }),
+  const providerResults = await Promise.allSettled(
+    directNewsProviders.map(async (provider) => ({
+      provider,
+      items: await fetchRss(provider, normalizedRequest, true),
+    })),
   );
-  const availableItems = fallbackResults.flatMap((result) => result.items);
-  const sources = [...new Set(
-    fallbackResults
-      .filter((result) => result.items.length > 0)
-      .map((result) => result.provider.name),
-  )];
-  if (availableItems.length > 0) {
-    return rememberLiveResult(key, availableItems, sources.join(" + "));
+  const uniqueItems = new Map<string, NewsItem>();
+  const availableSources: string[] = [];
+  for (const [index, result] of providerResults.entries()) {
+    if (result.status === "rejected") {
+      const error = result.reason instanceof Error
+        ? result.reason.message
+        : `${directNewsProviders[index].name} unavailable.`;
+      errors.push(error);
+      console.warn(`${directNewsProviders[index].name} feed failed.`, result.reason);
+      continue;
+    }
+    if (result.value.items.length > 0) {
+      availableSources.push(result.value.provider.name);
+    }
+    for (const item of result.value.items) {
+      const normalizedHeadline = normalizeText(item.headline);
+      const normalizedUrl = item.url?.toLowerCase();
+      const itemKey = normalizedUrl || normalizedHeadline;
+      if (itemKey && !uniqueItems.has(itemKey)) uniqueItems.set(itemKey, item);
+    }
   }
-
+  let items = [...uniqueItems.values()];
+  if (normalizedRequest.category) {
+    items = items.filter((item) => item.feedCategory === normalizedRequest.category);
+  }
+  if (items.length > 0) {
+    return rememberLiveResult(
+      key,
+      items,
+      availableSources.join(" + ") || "DIRECT PUBLISHER RSS",
+      normalizedRequest.country || normalizedRequest.topic ? 12 : 30,
+    );
+  }
   return {
     items: [],
     source: "LIVE RSS PROVIDERS UNAVAILABLE",
     live: false,
-    notice: errors.join(" "),
+    notice: errors.length > 0
+      ? errors.join(" ")
+      : "Direct publisher RSS feeds returned no matching stories.",
     updatedAt: new Date().toISOString(),
   };
 }

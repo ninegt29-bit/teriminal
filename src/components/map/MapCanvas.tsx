@@ -991,27 +991,6 @@ export default function MapCanvas({
   }, [flyToRequest]);
 
   return (
-    <>
-      <div ref={mapContainer} className="absolute inset-0 globe-map" />
-      {activeLayers.includes("Maritime") && (
-        <div
-          role="group"
-          aria-label="Vessel marker color legend"
-          className="absolute right-3 top-28 z-10 grid grid-cols-2 gap-x-3 gap-y-1 border border-[#1F1F1F] bg-[#050505]/95 px-2.5 py-2 font-mono text-[7px] tracking-[0.04em] text-slate-300 shadow-lg lg:right-[390px]"
-        >
-          {[
-            ["#F97316", "CRUDE TANKER"],
-            ["#38BDF8", "CONTAINER"],
-            ["#10B981", "LNG CARRIER"],
-            ["#EAB308", "BULK CARRIER"],
-          ].map(([color, label]) => (
-            <span key={label} className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
-              {label}
-            </span>
-          ))}
-        </div>
-      )}
-    </>
+    <div ref={mapContainer} className="absolute inset-0 globe-map" />
   );
 }

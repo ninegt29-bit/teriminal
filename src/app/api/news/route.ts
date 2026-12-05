@@ -35,9 +35,20 @@ export async function GET(request: Request) {
   const refresh = searchParams.get("refresh") === "1";
   try {
     const result = await searchLiveNews({ country, topic, category, refresh });
+    const publisherItems = result.items.filter((item) => {
+      if (!item.url) return true;
+      try {
+        const hostname = new URL(item.url).hostname.toLowerCase();
+        return hostname !== "google.com" &&
+          !hostname.endsWith(".google.com") &&
+          hostname !== "news.google.com";
+      } catch {
+        return false;
+      }
+    });
     const items = category
-      ? result.items.filter((item) => item.feedCategory === category)
-      : result.items;
+      ? publisherItems.filter((item) => item.feedCategory === category)
+      : publisherItems;
     return NextResponse.json({ ...result, items, live: items.length > 0 }, {
       status: items.length > 0 ? 200 : 503,
       headers: { "Cache-Control": "no-store, max-age=0" },

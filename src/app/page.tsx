@@ -19,6 +19,7 @@ import {
   getMarketQuotes,
   getNewsFeed,
   getPredictionMarkets,
+  getWhaleTransactions,
   searchLocation,
 } from "@/services/clientFeeds";
 import { chokepoints } from "@/services/maritime";
@@ -37,6 +38,7 @@ import type {
   PredictionMarket,
   TerminalMode,
   VesselTelemetry,
+  WhaleTransaction,
 } from "@/types/intelligence";
 import type { DashboardTab } from "@/components/hud/HeaderBar";
 
@@ -74,6 +76,10 @@ export default function Home() {
   const [predictionSource, setPredictionSource] = useState("KALSHI PUBLIC MARKETS");
   const [predictionLive, setPredictionLive] = useState(false);
   const [predictionNotice, setPredictionNotice] = useState<string>();
+  const [whaleTransactions, setWhaleTransactions] = useState<WhaleTransaction[]>([]);
+  const [whaleLive, setWhaleLive] = useState(false);
+  const [whaleSource, setWhaleSource] = useState("BLOCKCHAIN PROVIDERS");
+  const [whaleNotice, setWhaleNotice] = useState<string>();
   const [chokepointData, setChokepointData] = useState<Chokepoint[]>(chokepoints);
   const [vessels, setVessels] = useState<VesselTelemetry[]>([]);
   const [maritimeLive, setMaritimeLive] = useState(false);
@@ -130,6 +136,38 @@ export default function Home() {
         setGlobalNewsRefreshing(false);
       }
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let controller: AbortController | null = null;
+    const refreshWhales = async () => {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      try {
+        const data = await getWhaleTransactions(request.signal);
+        if (!active) return;
+        setWhaleTransactions(data.transactions);
+        setWhaleLive(data.live);
+        setWhaleSource(data.source);
+        setWhaleNotice(data.notice);
+      } catch (error) {
+        if (!active || request.signal.aborted) return;
+        setWhaleLive(false);
+        setWhaleSource("BLOCKCHAIN PROVIDERS UNAVAILABLE");
+        setWhaleNotice(
+          error instanceof Error ? error.message : "Unable to load public whale transactions.",
+        );
+      }
+    };
+    void refreshWhales();
+    const timer = window.setInterval(() => void refreshWhales(), 45_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      controller?.abort();
+    };
   }, []);
 
   const loadGlobalNewsCategory = useCallback(async (
@@ -717,6 +755,10 @@ export default function Home() {
             predictions={predictions}
             predictionSource={predictionSource}
             predictionNotice={predictionNotice}
+            whaleTransactions={whaleTransactions}
+            whaleLive={whaleLive}
+            whaleSource={whaleSource}
+            whaleNotice={whaleNotice}
           />
       )}
       {activeTab === "MARITIME INTEL" && selectedChokepoint && (

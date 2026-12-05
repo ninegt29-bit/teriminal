@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Activity, ArrowUpRight, ChevronRight, X } from "lucide-react";
 import type { CountryProfile, NewsItem } from "@/types/intelligence";
 
@@ -50,42 +49,10 @@ export default function IntelligenceDrawer({
   onClose,
   layout = "drawer",
 }: Props) {
-  const [articleParagraphs, setArticleParagraphs] = useState<string[] | null>(null);
-  const [articleLoading, setArticleLoading] = useState(false);
-  const [articleError, setArticleError] = useState<string>();
-
-  useEffect(() => {
-    if (!selectedBrief?.url) {
-      setArticleParagraphs(null);
-      setArticleLoading(false);
-      setArticleError(undefined);
-      return;
-    }
-    const controller = new AbortController();
-    setArticleParagraphs(null);
-    setArticleLoading(true);
-    setArticleError(undefined);
-    const endpoint = new URL("/api/article", window.location.origin);
-    endpoint.searchParams.set("url", selectedBrief.url);
-    void fetch(endpoint, { signal: controller.signal })
-      .then(async (response) => {
-        const data = (await response.json()) as {
-          paragraphs?: string[];
-          error?: string;
-        };
-        if (!response.ok) throw new Error(data.error ?? `Article request failed (${response.status}).`);
-        if (!Array.isArray(data.paragraphs)) throw new Error("Article response did not contain paragraphs.");
-        setArticleParagraphs(data.paragraphs);
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setArticleError(error instanceof Error ? error.message : "Unable to load full article.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setArticleLoading(false);
-      });
-    return () => controller.abort();
-  }, [selectedBrief?.id, selectedBrief?.url]);
+  const articleParagraphs = selectedBrief?.fullContent
+    ?.split(/\n\s*\n/)
+    .map(cleanSummaryText)
+    .filter(Boolean) ?? [];
 
   if (layout === "terminal") {
     return (
@@ -104,10 +71,8 @@ export default function IntelligenceDrawer({
         <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-4">
           {selectedBrief ? (
             <>
-              {articleLoading && <p className="font-mono text-[9px] text-sky-300">RETRIEVING FULL ARTICLE…</p>}
-              {articleError && <p className="mb-3 font-mono text-[9px] text-amber-300">FULL TEXT UNAVAILABLE: {articleError}</p>}
               <article className="max-w-3xl space-y-5 text-[14px] leading-[1.9] text-slate-300">
-                {articleParagraphs?.length
+                {articleParagraphs.length > 0
                   ? articleParagraphs.map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 24)}`}>{cleanSummaryText(paragraph)}</p>)
                   : (
                     <section className="space-y-4 border border-[#1F1F1F] bg-[#050505] p-4">
@@ -282,22 +247,9 @@ export default function IntelligenceDrawer({
               {selectedBrief.publishedAt} <span className="px-1.5">/</span> SOURCE: {selectedBrief.source}
             </div>
             <div className="mt-4 space-y-4 text-[12px] leading-[1.9] text-slate-300">
-              {articleLoading && (
-                <p className="font-mono text-[8px] text-sky-300">RETRIEVING FULL ARTICLE…</p>
-              )}
-              {articleError && (
-                <p className="font-mono text-[8px] text-amber-300">
-                  FULL TEXT UNAVAILABLE: {articleError}
-                </p>
-              )}
-              {articleParagraphs && articleParagraphs.length > 0
+              {articleParagraphs.length > 0
                 ? articleParagraphs.map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 24)}`}>{cleanSummaryText(paragraph)}</p>)
                 : <p>{cleanSummaryText((selectedBrief.article || selectedBrief.summary).replace(/^RSS excerpt:\s*/i, ""))}</p>}
-              {articleParagraphs?.length === 0 && (
-                <p className="font-mono text-[8px] text-amber-300">
-                  NO PUBLIC ARTICLE TEXT FOUND; THE SOURCE MAY REQUIRE A SUBSCRIPTION.
-                </p>
-              )}
             </div>
             {Boolean(selectedBrief.impactAssets?.length) && (
               <div className="mt-2 flex flex-wrap gap-1">
