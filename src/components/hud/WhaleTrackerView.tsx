@@ -206,7 +206,7 @@ export default function WhaleTrackerView({
                       {transaction.sizeTier} ({transaction.sizeTier === "WHALE" ? "$500K+" : transaction.sizeTier === "MEGA WHALE" ? "$5M+" : "$25M+"})
                     </span>
                   </div>
-                  <span className="mt-1 block font-mono text-[7px] text-slate-600">{transaction.flowType} // {transaction.asset}</span>
+                  <span className="mt-1 block font-mono text-[7px] text-slate-600">{transaction.flowType}{" // "}{transaction.asset}</span>
                 </div>
                 <span className="text-right font-mono text-[9px] tabular-nums text-slate-300">{formatBtc(transaction.amountBtc)}</span>
                 <span className="text-right font-mono text-[9px] tabular-nums text-slate-100">{formatUsd(transaction.usdValue)}</span>
