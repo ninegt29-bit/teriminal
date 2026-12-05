@@ -109,7 +109,7 @@ function toEventPrediction(event: GammaEvent): PredictionMarket | null {
             ? Math.max(0, Math.min(1, probability))
             : null,
         );
-      const topOutcomeIndex = probabilities.reduce(
+      const topOutcomeIndex = probabilities.reduce<number>(
         (topIndex, probability, index, values) =>
           probability !== null &&
           (topIndex < 0 || probability > (values[topIndex] ?? -1))
