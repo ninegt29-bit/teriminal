@@ -58,7 +58,7 @@ export default function MaritimeDrawer({
   return (
     <aside className={layout === "dashboard"
       ? "flex min-h-0 min-w-0 flex-col border border-[#1F1F1F] bg-black"
-      : "hud-panel absolute bottom-[50px] right-3 top-[62px] z-20 flex w-[min(390px,calc(100vw-24px))] flex-col md:bottom-[52px] md:right-5 md:top-[68px] md:w-[370px]"}>
+      : "hud-panel absolute bottom-[50px] right-3 top-[84px] z-20 flex w-[min(390px,calc(100vw-24px))] flex-col md:bottom-[52px] md:right-5 md:w-[370px]"}>
       <div className="flex items-start justify-between border-b border-[#1F1F1F] px-3 py-2.5">
         <div>
           <div className="flex items-center gap-1.5 font-mono text-[8px] tracking-[0.15em] text-amber-300">

@@ -63,7 +63,7 @@ export default function MarketsPanel({
   onClose,
 }: Props) {
   return (
-    <aside className="hud-panel absolute bottom-[50px] right-3 top-[62px] z-20 flex w-[min(400px,calc(100vw-24px))] flex-col md:bottom-[52px] md:right-5 md:top-[68px] md:w-[390px]">
+    <aside className="hud-panel absolute bottom-[50px] right-3 top-[84px] z-20 flex w-[min(400px,calc(100vw-24px))] flex-col md:bottom-[52px] md:right-5 md:w-[390px]">
       <div className="flex items-start justify-between border-b border-[#1F1F1F] px-3 py-2.5">
         <div>
           <div className="font-mono text-[8px] tracking-[0.16em] text-sky-400">

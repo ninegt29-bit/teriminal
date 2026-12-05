@@ -70,16 +70,29 @@ export type MarketQuote = {
 };
 
 export type WhaleTransaction = {
+  txid: string;
   hash: string;
   asset: "BTC";
-  amount: string;
-  usdValue: string;
-  flowType: "EXCHANGE INFLOW" | "COLD STORAGE" | "WHALE TRANSFER";
-  timestamp: string;
+  amountBtc: number;
+  usdValue: number;
+  flowType: "WHALE TRANSFER";
+  timestamp: number;
+  sizeTier: "WHALE" | "MEGA WHALE" | "MEGALODON";
+};
+
+export type TrackedWallet = {
+  id: string;
+  name: string;
+  address: string | null;
+  balanceBtc: number | null;
+  usdValue: number | null;
+  note?: string;
 };
 
 export type WhalesResponse = {
   transactions: WhaleTransaction[];
+  wallets: TrackedWallet[];
+  btcUsd: number | null;
   source: string;
   live: boolean;
   notice?: string;

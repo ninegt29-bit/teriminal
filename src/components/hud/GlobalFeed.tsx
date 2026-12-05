@@ -106,7 +106,7 @@ export default function GlobalFeed({
   return (
     <aside className={layout === "terminal"
       ? "flex min-h-0 min-w-0 flex-col border-r border-[#1F1F1F] bg-black"
-      : "hud-panel absolute left-3 top-[62px] z-20 flex max-h-[calc(100vh-118px)] w-[min(360px,calc(100vw-24px))] flex-col md:left-5 md:top-[68px] md:w-[346px]"}>
+      : "hud-panel absolute left-3 top-[84px] z-20 flex max-h-[calc(100vh-134px)] w-[min(360px,calc(100vw-24px))] flex-col md:left-5 md:w-[346px]"}>
       <div className="flex items-start justify-between border-b border-[#1F1F1F] px-2.5 pb-2 pt-2.5">
         <div>
           <div className="flex items-center gap-2">

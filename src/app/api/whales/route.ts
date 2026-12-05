@@ -1,87 +1,118 @@
 import { NextResponse } from "next/server";
-import type { WhaleTransaction, WhalesResponse } from "@/types/intelligence";
+import type {
+  TrackedWallet,
+  WhaleTransaction,
+  WhalesResponse,
+} from "@/types/intelligence";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const WHALE_THRESHOLD_USD = 500_000;
-const MAX_TRANSACTIONS = 12;
-const STALE_SNAPSHOT_TTL_MS = 5 * 60_000;
+const MIN_WHALE_USD = 500_000;
+const MAX_WHALE_HISTORY = 20;
+const SATOSHIS_PER_BTC = 100_000_000;
 
-type RawMempoolTransaction = {
+type RawTransaction = {
+  txid: string;
+  satoshis: number;
+  timestamp: number;
+};
+
+type WalletDefinition = {
+  id: string;
+  name: string;
+  address: string | null;
+};
+
+type CachedSnapshot = {
+  transactions: RawTransaction[];
+  wallets: TrackedWallet[];
+  btcUsd: number;
+  updatedAt: string;
+};
+
+type BlockchainTransaction = {
+  hash?: unknown;
+  time?: unknown;
+  out?: unknown;
+};
+
+type MempoolTransaction = {
   txid?: unknown;
   value?: unknown;
 };
 
-type CachedSnapshot = {
-  expiresAt: number;
-  transactions: WhaleTransaction[];
-};
+const wallets: WalletDefinition[] = [
+  {
+    id: "binance-cold-reserve",
+    name: "Binance Cold Reserve",
+    address: "bc1qgdjqv0av3q56jvd82tkdjpy7gdp9ut8tlqmgrpmv24sq90ecnvqqjwvw97",
+  },
+  {
+    id: "bitfinex-cold-storage",
+    name: "Bitfinex Cold Storage",
+    address: "bc1qazcm763858nkj2dj986etajv6wquslv8uxwczt",
+  },
+  {
+    id: "us-gov-seized-funds",
+    name: "US Gov Seized Funds",
+    address: null,
+  },
+];
 
 const cacheRoot = globalThis as typeof globalThis & {
   __aetherWhaleSnapshot?: CachedSnapshot;
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function finiteNumber(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return value;
+}
+
+function positiveNumber(value: unknown): number | null {
+  const parsed = finiteNumber(value);
+  return parsed !== null && parsed > 0 ? parsed : null;
+}
+
 function abbreviateHash(hash: string) {
   return `${hash.slice(0, 6)}...${hash.slice(-4)}`;
 }
 
-function formatAmount(satoshis: number) {
-  return `${(satoshis / 100_000_000).toLocaleString("en-US", {
-    maximumFractionDigits: 4,
-  })} BTC`;
+function transactionTier(usdValue: number): WhaleTransaction["sizeTier"] {
+  if (usdValue >= 25_000_000) return "MEGALODON";
+  if (usdValue >= 5_000_000) return "MEGA WHALE";
+  return "WHALE";
 }
 
-function formatUsd(value: number) {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
-  return `$${(value / 1_000).toFixed(0)}K`;
-}
-
-function formatAge(timestampSeconds: number, nowSeconds: number) {
-  const ageSeconds = Math.max(0, nowSeconds - timestampSeconds);
-  if (ageSeconds < 60) return `${ageSeconds}s ago`;
-  const ageMinutes = Math.floor(ageSeconds / 60);
-  if (ageMinutes < 60) return `${ageMinutes}m ago`;
-  const ageHours = Math.floor(ageMinutes / 60);
-  if (ageHours < 24) return `${ageHours}h ago`;
-  return `${Math.floor(ageHours / 24)}d ago`;
-}
-
-function validNumber(value: unknown): number | null {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    return null;
-  }
-  return value;
-}
-
-function toWhale(
-  hash: unknown,
-  satoshis: unknown,
-  timestampSeconds: unknown,
+function toWhaleTransaction(
+  transaction: RawTransaction,
   btcUsd: number,
-  nowSeconds: number,
 ): WhaleTransaction | null {
-  if (typeof hash !== "string" || !/^[a-f0-9]{64}$/i.test(hash)) return null;
-  const amountSatoshis = validNumber(satoshis);
-  if (amountSatoshis === null) return null;
-  const usdValue = (amountSatoshis / 100_000_000) * btcUsd;
-  if (usdValue <= WHALE_THRESHOLD_USD) return null;
-  const timestamp = validNumber(timestampSeconds) ?? nowSeconds;
-
+  const usdValue = (transaction.satoshis / SATOSHIS_PER_BTC) * btcUsd;
+  if (usdValue <= MIN_WHALE_USD) return null;
   return {
-    hash: abbreviateHash(hash),
+    txid: transaction.txid,
+    hash: abbreviateHash(transaction.txid),
     asset: "BTC",
-    amount: formatAmount(amountSatoshis),
-    usdValue: formatUsd(usdValue),
+    amountBtc: transaction.satoshis / SATOSHIS_PER_BTC,
+    usdValue,
     flowType: "WHALE TRANSFER",
-    timestamp: formatAge(timestamp, nowSeconds),
+    timestamp: transaction.timestamp,
+    sizeTier: transactionTier(usdValue),
   };
 }
 
-async function fetchJson(url: string) {
+async function fetchJson(url: string): Promise<unknown> {
   const response = await fetch(url, {
     cache: "no-store",
-    headers: { Accept: "application/json", "User-Agent": "AetherTerminal/1.0" },
+    headers: {
+      Accept: "application/json",
+      "User-Agent": "AetherTerminal/1.0",
+    },
     signal: AbortSignal.timeout(8_000),
   });
   if (!response.ok) {
@@ -90,161 +121,255 @@ async function fetchJson(url: string) {
   return response.json() as Promise<unknown>;
 }
 
-async function loadFromMempool(nowSeconds: number) {
-  const [rawTransactions, rawPrices] = await Promise.all([
-    fetchJson("https://mempool.space/api/mempool/recent"),
-    fetchJson("https://mempool.space/api/v1/prices"),
-  ]);
-  if (!Array.isArray(rawTransactions)) {
-    throw new Error("Mempool returned an invalid transaction list.");
-  }
-  if (
-    !rawPrices ||
-    typeof rawPrices !== "object" ||
-    !("USD" in rawPrices)
-  ) {
-    throw new Error("Mempool did not return a current BTC/USD price.");
-  }
-  const btcUsd = validNumber(rawPrices.USD);
-  if (btcUsd === null) throw new Error("BTC/USD price is unavailable.");
-
-  return rawTransactions
-    .slice(0, 200)
-    .flatMap((entry) => {
-      if (!entry || typeof entry !== "object") return [];
-      const transaction = entry as RawMempoolTransaction;
-      const whale = toWhale(
-        transaction.txid,
-        transaction.value,
-        undefined,
-        btcUsd,
-        nowSeconds,
-      );
-      return whale ? [whale] : [];
-    })
-    .slice(0, MAX_TRANSACTIONS);
-}
-
-async function loadFromBlockchainInfo(nowSeconds: number) {
-  const [rawTransactions, rawTicker] = await Promise.all([
-    fetchJson("https://blockchain.info/unconfirmed-transactions?format=json"),
-    fetchJson("https://blockchain.info/ticker"),
-  ]);
-  if (
-    !rawTransactions ||
-    typeof rawTransactions !== "object" ||
-    !("txs" in rawTransactions) ||
-    !Array.isArray(rawTransactions.txs)
-  ) {
+async function loadBlockchainTransactions(): Promise<RawTransaction[]> {
+  const payload = await fetchJson(
+    "https://blockchain.info/unconfirmed-transactions?format=json",
+  );
+  if (!isRecord(payload) || !Array.isArray(payload.txs)) {
     throw new Error("Blockchain.info returned an invalid transaction list.");
   }
-  if (
-    !rawTicker ||
-    typeof rawTicker !== "object" ||
-    !("USD" in rawTicker) ||
-    !rawTicker.USD ||
-    typeof rawTicker.USD !== "object" ||
-    !("last" in rawTicker.USD)
-  ) {
-    throw new Error("Blockchain.info did not return a current BTC/USD price.");
-  }
-  const btcUsd = validNumber(rawTicker.USD.last);
-  if (btcUsd === null) throw new Error("BTC/USD price is unavailable.");
 
-  return rawTransactions.txs
-    .flatMap((entry) => {
-      if (!entry || typeof entry !== "object" || !("out" in entry)) return [];
-      const transaction = entry as {
-        hash?: unknown;
-        time?: unknown;
-        out?: unknown;
-      };
-      if (!Array.isArray(transaction.out)) return [];
-      const satoshis = transaction.out.reduce((sum: number, output: unknown) => {
-        if (!output || typeof output !== "object" || !("value" in output)) return sum;
-        return sum + (validNumber(output.value) ?? 0);
-      }, 0);
-      const whale = toWhale(
-        transaction.hash,
-        satoshis,
-        transaction.time,
-        btcUsd,
-        nowSeconds,
-      );
-      return whale ? [whale] : [];
-    })
-    .slice(0, MAX_TRANSACTIONS);
+  const now = Math.floor(Date.now() / 1000);
+  return payload.txs.flatMap((entry): RawTransaction[] => {
+    if (!isRecord(entry)) return [];
+    const transaction = entry as BlockchainTransaction;
+    if (typeof transaction.hash !== "string" || !/^[a-f0-9]{64}$/i.test(transaction.hash)) {
+      return [];
+    }
+    if (!Array.isArray(transaction.out)) return [];
+    const satoshis = transaction.out.reduce((sum: number, output: unknown) => {
+      if (!isRecord(output)) return sum;
+      return sum + (positiveNumber(output.value) ?? 0);
+    }, 0);
+    if (satoshis <= 0) return [];
+    return [{
+      txid: transaction.hash,
+      satoshis,
+      timestamp: positiveNumber(transaction.time) ?? now,
+    }];
+  });
+}
+
+async function loadMempoolTransactions(): Promise<RawTransaction[]> {
+  const payload = await fetchJson("https://mempool.space/api/mempool/recent");
+  if (!Array.isArray(payload)) {
+    throw new Error("Mempool.space returned an invalid transaction list.");
+  }
+  const now = Math.floor(Date.now() / 1000);
+  return payload.flatMap((entry): RawTransaction[] => {
+    if (!isRecord(entry)) return [];
+    const transaction = entry as MempoolTransaction;
+    if (typeof transaction.txid !== "string" || !/^[a-f0-9]{64}$/i.test(transaction.txid)) {
+      return [];
+    }
+    const satoshis = positiveNumber(transaction.value);
+    if (satoshis === null) return [];
+    return [{ txid: transaction.txid, satoshis, timestamp: now }];
+  });
+}
+
+async function loadBtcUsd(): Promise<number> {
+  const [mempoolResult, blockchainResult] = await Promise.allSettled([
+    fetchJson("https://mempool.space/api/v1/prices"),
+    fetchJson("https://blockchain.info/ticker"),
+  ]);
+  if (mempoolResult.status === "fulfilled" && isRecord(mempoolResult.value)) {
+    const price = positiveNumber(mempoolResult.value.USD);
+    if (price !== null) return price;
+  }
+  if (blockchainResult.status === "fulfilled" && isRecord(blockchainResult.value)) {
+    const usd = blockchainResult.value.USD;
+    if (isRecord(usd)) {
+      const price = positiveNumber(usd.last);
+      if (price !== null) return price;
+    }
+  }
+  throw new Error("BTC/USD price is unavailable from both providers.");
+}
+
+async function loadWallet(wallet: WalletDefinition, btcUsd: number): Promise<TrackedWallet> {
+  const attributionNote = "Public address supplied for tracking; entity ownership is not independently verified.";
+  if (!wallet.address) {
+    return {
+      ...wallet,
+      balanceBtc: null,
+      usdValue: null,
+      note: "A public wallet address was not supplied.",
+    };
+  }
+  try {
+    const payload = await fetchJson(
+      `https://blockchain.info/rawaddr/${encodeURIComponent(wallet.address)}?limit=0`,
+    );
+    if (!isRecord(payload)) throw new Error("Wallet balance response was invalid.");
+    const satoshis = finiteNumber(payload.final_balance);
+    if (satoshis === null || satoshis < 0) {
+      throw new Error("Wallet balance was not provided.");
+    }
+    const balanceBtc = satoshis / SATOSHIS_PER_BTC;
+    return {
+      ...wallet,
+      balanceBtc,
+      usdValue: balanceBtc * btcUsd,
+      note: attributionNote,
+    };
+  } catch (error) {
+    return {
+      ...wallet,
+      balanceBtc: null,
+      usdValue: null,
+      note: error instanceof Error ? error.message : "Wallet balance unavailable.",
+    };
+  }
+}
+
+function mergeHistory(current: RawTransaction[], incoming: RawTransaction[]) {
+  const unique = new Map<string, RawTransaction>();
+  for (const transaction of [...incoming, ...current]) {
+    const existing = unique.get(transaction.txid);
+    if (!existing || transaction.timestamp > existing.timestamp) {
+      unique.set(transaction.txid, transaction);
+    }
+  }
+  return [...unique.values()]
+    .sort((left, right) => right.timestamp - left.timestamp)
+    .slice(0, MAX_WHALE_HISTORY);
+}
+
+function response(
+  snapshot: CachedSnapshot,
+  live: boolean,
+  source: string,
+  notice?: string,
+): WhalesResponse {
+  return {
+    transactions: snapshot.transactions
+      .map((transaction) => toWhaleTransaction(transaction, snapshot.btcUsd))
+      .filter((transaction): transaction is WhaleTransaction => transaction !== null),
+    wallets: snapshot.wallets,
+    btcUsd: snapshot.btcUsd > 0 ? snapshot.btcUsd : null,
+    source,
+    live,
+    notice,
+    updatedAt: snapshot.updatedAt,
+  };
 }
 
 export async function GET() {
-  const nowSeconds = Math.floor(Date.now() / 1000);
   const errors: string[] = [];
+  const [blockchainResult, mempoolResult, priceResult] = await Promise.allSettled([
+    loadBlockchainTransactions(),
+    loadMempoolTransactions(),
+    loadBtcUsd(),
+  ]);
 
-  try {
-    const transactions = await loadFromBlockchainInfo(nowSeconds);
-    const result: WhalesResponse = {
-      transactions,
-      source: "BLOCKCHAIN.INFO",
-      live: true,
-      updatedAt: new Date().toISOString(),
-    };
-    if (transactions.length > 0) {
-      cacheRoot.__aetherWhaleSnapshot = {
-        transactions,
-        expiresAt: Date.now() + STALE_SNAPSHOT_TTL_MS,
-      };
-    }
-    return NextResponse.json(result, {
-      headers: { "Cache-Control": "no-store, max-age=0" },
-    });
-  } catch (error) {
-    errors.push(error instanceof Error ? error.message : "Blockchain.info unavailable.");
+  if (blockchainResult.status === "rejected") {
+    errors.push(blockchainResult.reason instanceof Error
+      ? blockchainResult.reason.message
+      : "Blockchain.info transaction feed unavailable.");
+  }
+  if (mempoolResult.status === "rejected") {
+    errors.push(mempoolResult.reason instanceof Error
+      ? mempoolResult.reason.message
+      : "Mempool.space transaction feed unavailable.");
+  }
+  if (priceResult.status === "rejected") {
+    errors.push(priceResult.reason instanceof Error
+      ? priceResult.reason.message
+      : "BTC/USD price unavailable.");
   }
 
-  try {
-    const transactions = await loadFromMempool(nowSeconds);
-    const result: WhalesResponse = {
+  const currentSources = [
+    blockchainResult.status === "fulfilled" ? "BLOCKCHAIN.INFO" : "",
+    mempoolResult.status === "fulfilled" ? "MEMPOOL.SPACE" : "",
+  ].filter(Boolean);
+  const price = priceResult.status === "fulfilled"
+    ? priceResult.value
+    : cacheRoot.__aetherWhaleSnapshot?.btcUsd ?? null;
+  const incoming = [
+    ...(blockchainResult.status === "fulfilled" ? blockchainResult.value : []),
+    ...(mempoolResult.status === "fulfilled" ? mempoolResult.value : []),
+  ].filter((transaction) =>
+    price !== null &&
+    (transaction.satoshis / SATOSHIS_PER_BTC) * price > MIN_WHALE_USD,
+  );
+
+  if (incoming.length > 0 && price !== null) {
+    const transactions = mergeHistory(
+      cacheRoot.__aetherWhaleSnapshot?.transactions ?? [],
+      incoming,
+    );
+    const currentWallets = await Promise.all(
+      wallets.map((wallet) => loadWallet(wallet, price)),
+    );
+    const snapshot: CachedSnapshot = {
       transactions,
-      source: "MEMPOOL.SPACE",
-      live: true,
-      notice: "Primary Blockchain.info source unavailable; using Mempool.space.",
+      wallets: currentWallets,
+      btcUsd: price,
       updatedAt: new Date().toISOString(),
     };
-    if (transactions.length > 0) {
-      cacheRoot.__aetherWhaleSnapshot = {
-        transactions,
-        expiresAt: Date.now() + STALE_SNAPSHOT_TTL_MS,
-      };
-    }
-    return NextResponse.json(result, {
-      headers: { "Cache-Control": "no-store, max-age=0" },
-    });
-  } catch (error) {
-    errors.push(error instanceof Error ? error.message : "Mempool source unavailable.");
-  }
-
-  const cached = cacheRoot.__aetherWhaleSnapshot;
-  if (cached && cached.transactions.length > 0 && cached.expiresAt > Date.now()) {
+    cacheRoot.__aetherWhaleSnapshot = snapshot;
     return NextResponse.json(
-      {
-        transactions: cached.transactions,
-        source: "CACHED BLOCKCHAIN SNAPSHOT",
-        live: false,
-        notice: `Live blockchain providers unavailable; showing the last real snapshot. ${errors.join(" ")}`,
-        updatedAt: new Date().toISOString(),
-      } satisfies WhalesResponse,
+      response(snapshot, currentSources.length > 0, currentSources.join(" + "), errors.join(" ") || undefined),
       { headers: { "Cache-Control": "no-store, max-age=0" } },
     );
   }
 
-  return NextResponse.json(
-    {
-      transactions: [],
-      source: "BLOCKCHAIN PROVIDERS UNAVAILABLE",
-      live: false,
-      notice: errors.join(" "),
+  if (price !== null && currentSources.length > 0) {
+    const transactions = mergeHistory(
+      cacheRoot.__aetherWhaleSnapshot?.transactions ?? [],
+      incoming,
+    );
+    const currentWallets = await Promise.all(
+      wallets.map((wallet) => loadWallet(wallet, price)),
+    );
+    const snapshot: CachedSnapshot = {
+      transactions,
+      wallets: currentWallets,
+      btcUsd: price,
       updatedAt: new Date().toISOString(),
-    } satisfies WhalesResponse,
-    { status: 503, headers: { "Cache-Control": "no-store, max-age=0" } },
+    };
+    cacheRoot.__aetherWhaleSnapshot = snapshot;
+    return NextResponse.json(
+      response(snapshot, true, currentSources.join(" + "), errors.join(" ") || undefined),
+      { headers: { "Cache-Control": "no-store, max-age=0" } },
+    );
+  }
+
+  const cached = cacheRoot.__aetherWhaleSnapshot;
+  if (cached) {
+    return NextResponse.json(
+      response(
+        cached,
+        false,
+        "CACHED BLOCKCHAIN SNAPSHOT",
+        `Live providers unavailable; showing the last real snapshot. ${errors.join(" ")}`,
+      ),
+      { headers: { "Cache-Control": "no-store, max-age=0" } },
+    );
+  }
+
+  const emptySnapshot: CachedSnapshot = {
+    transactions: [],
+    wallets: wallets.map((wallet) => ({
+      ...wallet,
+      balanceBtc: null,
+      usdValue: null,
+      note: wallet.address
+        ? "Wallet balance unavailable because blockchain providers are offline."
+        : "A public wallet address was not supplied.",
+    })),
+    btcUsd: 0,
+    updatedAt: new Date().toISOString(),
+  };
+  const result = response(
+    emptySnapshot,
+    false,
+    "BLOCKCHAIN PROVIDERS UNAVAILABLE",
+    errors.join(" ") || "No live blockchain data is available.",
   );
+  return NextResponse.json(result, {
+    status: 503,
+    headers: { "Cache-Control": "no-store, max-age=0" },
+  });
 }

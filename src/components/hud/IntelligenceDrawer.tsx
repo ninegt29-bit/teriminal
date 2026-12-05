@@ -58,7 +58,7 @@ export default function IntelligenceDrawer({
     return (
       <aside className="flex min-h-0 min-w-0 flex-col bg-black">
         <div className="border-b border-[#1F1F1F] px-4 py-3">
-          <div className="font-mono text-[8px] tracking-[0.16em] text-sky-300">FULL ARTICLE READER</div>
+          <div className="font-mono text-[8px] tracking-[0.16em] text-sky-300">INTELLIGENCE BRIEF // SOURCE READER</div>
           <h2 className="mt-1 text-[14px] font-medium text-slate-100">
             {selectedBrief?.headline ?? "SELECT A STORY TO READ"}
           </h2>
@@ -135,7 +135,7 @@ export default function IntelligenceDrawer({
               )}
             </>
           ) : (
-            <p className="font-mono text-[9px] text-slate-600">SELECT A NEWS STORY TO LOAD ITS ARTICLE ON DEMAND.</p>
+            <p className="font-mono text-[9px] text-slate-600">SELECT A STORY TO VIEW ITS PUBLIC SUMMARY AND SOURCE LINK.</p>
           )}
         </div>
       </aside>
@@ -169,7 +169,7 @@ export default function IntelligenceDrawer({
         : "border-emerald-400/30 bg-[#050505] text-emerald-300";
 
   return (
-    <aside className="hud-panel absolute bottom-[50px] right-3 top-[62px] z-20 flex w-[min(390px,calc(100vw-24px))] flex-col md:bottom-[52px] md:right-5 md:top-[68px] md:w-[370px]">
+    <aside className="hud-panel absolute bottom-[50px] right-3 top-[84px] z-20 flex w-[min(390px,calc(100vw-24px))] flex-col md:bottom-[52px] md:right-5 md:w-[370px]">
       <div className="flex items-start justify-between border-b border-[#1F1F1F] px-3 py-2.5">
         <div>
           <div className="font-mono text-[8px] tracking-[0.18em] text-sky-400">

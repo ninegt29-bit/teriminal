@@ -11,6 +11,7 @@ import MarketsPanel from "@/components/hud/MarketsPanel";
 import MarketsMacroView from "@/components/hud/MarketsMacroView";
 import MacroCatalystStrip from "@/components/hud/MacroCatalystStrip";
 import TelemetryBar from "@/components/hud/TelemetryBar";
+import WhaleTrackerView from "@/components/hud/WhaleTrackerView";
 import MapViewport from "@/components/map/MapViewport";
 import {
   getLiveFlights,
@@ -37,6 +38,7 @@ import type {
   NewsItem,
   PredictionMarket,
   TerminalMode,
+  TrackedWallet,
   VesselTelemetry,
   WhaleTransaction,
 } from "@/types/intelligence";
@@ -77,6 +79,8 @@ export default function Home() {
   const [predictionLive, setPredictionLive] = useState(false);
   const [predictionNotice, setPredictionNotice] = useState<string>();
   const [whaleTransactions, setWhaleTransactions] = useState<WhaleTransaction[]>([]);
+  const [whaleWallets, setWhaleWallets] = useState<TrackedWallet[]>([]);
+  const [whaleBtcUsd, setWhaleBtcUsd] = useState<number | null>(null);
   const [whaleLive, setWhaleLive] = useState(false);
   const [whaleSource, setWhaleSource] = useState("BLOCKCHAIN PROVIDERS");
   const [whaleNotice, setWhaleNotice] = useState<string>();
@@ -149,6 +153,8 @@ export default function Home() {
         const data = await getWhaleTransactions(request.signal);
         if (!active) return;
         setWhaleTransactions(data.transactions);
+        setWhaleWallets(data.wallets);
+        setWhaleBtcUsd(data.btcUsd);
         setWhaleLive(data.live);
         setWhaleSource(data.source);
         setWhaleNotice(data.notice);
@@ -599,14 +605,6 @@ export default function Home() {
         ...countryBriefs.filter((item) => item.id !== selectedBrief.id),
       ]
     : countryBriefs;
-  const liveFeedStatuses = [
-    globalNewsLive,
-    marketLive,
-    predictionLive,
-    maritimeLive,
-    ...(airTrafficEnabled ? [flightLive] : []),
-  ];
-
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#000000] text-slate-200">
       {(activeTab === "GLOBE RADAR" || activeTab === "MARITIME INTEL") && <>
@@ -652,18 +650,16 @@ export default function Home() {
         activeTab={activeTab}
         onSelectTab={handleTabSelect}
         airTrafficEnabled={airTrafficEnabled}
-        liveFeeds={liveFeedStatuses.filter(Boolean).length}
-        feedCount={liveFeedStatuses.length}
         onSelectMode={handleModeSelect}
         onSearch={handleSearch}
       />
       {activeTab === "GLOBE RADAR" && (
-        <div className="absolute left-1/2 top-[5.5rem] z-20 w-[min(520px,calc(100vw-24px))] -translate-x-1/2 md:top-[3.5rem]">
+        <div className="absolute left-1/2 top-[84px] z-20 w-[min(520px,calc(100vw-24px))] -translate-x-1/2">
           <MacroCatalystStrip />
         </div>
       )}
       {activeTab === "NEWS TERMINAL" && (
-        <div className="absolute inset-x-0 bottom-[42px] top-20 z-10 grid min-h-0 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] md:top-12 md:grid-cols-[minmax(280px,40%)_minmax(0,1fr)] md:grid-rows-1">
+        <div className="absolute inset-x-0 bottom-[42px] top-20 z-10 grid min-h-0 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] md:grid-cols-[minmax(280px,40%)_minmax(0,1fr)] md:grid-rows-1">
           <GlobalFeed
             items={globalBriefs}
             selectedId={selectedGlobalId}
@@ -755,14 +751,20 @@ export default function Home() {
             predictions={predictions}
             predictionSource={predictionSource}
             predictionNotice={predictionNotice}
-            whaleTransactions={whaleTransactions}
-            whaleLive={whaleLive}
-            whaleSource={whaleSource}
-            whaleNotice={whaleNotice}
           />
       )}
+      {activeTab === "WHALE TRACKER" && (
+        <WhaleTrackerView
+          transactions={whaleTransactions}
+          wallets={whaleWallets}
+          btcUsd={whaleBtcUsd}
+          live={whaleLive}
+          source={whaleSource}
+          notice={whaleNotice}
+        />
+      )}
       {activeTab === "MARITIME INTEL" && selectedChokepoint && (
-        <section className="absolute inset-x-4 bottom-[50px] top-[60px] z-10 min-h-0 md:inset-x-auto md:right-5 md:top-[68px] md:w-[390px]">
+        <section className="absolute inset-x-4 bottom-[50px] top-[84px] z-10 min-h-0 md:inset-x-auto md:right-5 md:w-[390px]">
           <MaritimeDrawer
             chokepoints={chokepointData}
             selected={selectedChokepoint}

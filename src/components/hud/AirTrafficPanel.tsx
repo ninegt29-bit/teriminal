@@ -29,7 +29,7 @@ export default function AirTrafficPanel({
   const airborne = flights.filter((flight) => !flight.onGround);
 
   return (
-    <aside className="hud-panel absolute bottom-[50px] right-3 top-[62px] z-20 flex w-[min(390px,calc(100vw-24px))] flex-col md:bottom-[52px] md:right-5 md:top-[68px] md:w-[370px]">
+    <aside className="hud-panel absolute bottom-[50px] right-3 top-[84px] z-20 flex w-[min(390px,calc(100vw-24px))] flex-col md:bottom-[52px] md:right-5 md:w-[370px]">
       <div className="flex items-start justify-between border-b border-slate-800/80 px-4 py-3.5">
         <div>
           <div className="flex items-center gap-1.5 font-mono text-[8px] tracking-[0.15em] text-sky-300">
