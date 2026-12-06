@@ -110,18 +110,26 @@ async function loadContract(symbol: DerivativesContract["symbol"]): Promise<Cont
   let nextFundingTime: number | null = null;
   let openInterest: number | null = null;
 
-  if (fundingResult.status === "fulfilled" && isRecord(fundingResult.value)) {
-    const rate = numericValue(fundingResult.value.lastFundingRate);
-    fundingRate = rate === null ? null : rate * 100;
-    nextFundingTime = numericValue(fundingResult.value.nextFundingTime);
+  if (fundingResult.status === "fulfilled") {
+    if (isRecord(fundingResult.value)) {
+      const rate = numericValue(fundingResult.value.lastFundingRate);
+      fundingRate = rate === null ? null : rate * 100;
+      nextFundingTime = numericValue(fundingResult.value.nextFundingTime);
+    } else {
+      errors.push(`${symbol} funding response was invalid.`);
+    }
   } else {
     errors.push(fundingResult.reason instanceof Error
       ? `${symbol} funding: ${fundingResult.reason.message}`
       : `${symbol} funding data is unavailable.`);
   }
 
-  if (interestResult.status === "fulfilled" && isRecord(interestResult.value)) {
-    openInterest = numericValue(interestResult.value.openInterest);
+  if (interestResult.status === "fulfilled") {
+    if (isRecord(interestResult.value)) {
+      openInterest = numericValue(interestResult.value.openInterest);
+    } else {
+      errors.push(`${symbol} open-interest response was invalid.`);
+    }
   } else {
     errors.push(interestResult.reason instanceof Error
       ? `${symbol} open interest: ${interestResult.reason.message}`
