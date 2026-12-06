@@ -1,80 +1,83 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { getEconomicCalendar } from "@/services/clientFeeds";
+import type { EconomicCalendarEvent } from "@/types/intelligence";
 
-type Catalyst = { label: string; date: Date };
-
-function firstFridayAt1330Utc(year: number, month: number) {
-  const firstDay = new Date(Date.UTC(year, month, 1));
-  const day = 1 + ((5 - firstDay.getUTCDay() + 7) % 7);
-  return new Date(Date.UTC(year, month, day, 13, 30));
+function countdownLabel(timestamp: number, now: number) {
+  const remainingHours = Math.max(0, Math.floor((timestamp - now) / 3_600_000));
+  const days = Math.floor(remainingHours / 24);
+  const hours = remainingHours % 24;
+  return `${days}D ${hours}H`;
 }
 
-function nextNfp(now: Date) {
-  let date = firstFridayAt1330Utc(now.getUTCFullYear(), now.getUTCMonth());
-  if (date <= now) {
-    date = firstFridayAt1330Utc(now.getUTCFullYear(), now.getUTCMonth() + 1);
-  }
-  return date;
-}
-
-function nextCpi(now: Date) {
-  const makeDate = (year: number, month: number) => {
-    let date = new Date(Date.UTC(year, month, 13, 13, 30));
-    if (date.getUTCDay() === 6) {
-      date = new Date(Date.UTC(year, month, 12, 13, 30));
-    }
-    if (date.getUTCDay() === 0) {
-      date = new Date(Date.UTC(year, month, 14, 13, 30));
-    }
-    return date;
-  };
-  let date = makeDate(now.getUTCFullYear(), now.getUTCMonth());
-  if (date <= now) date = makeDate(now.getUTCFullYear(), now.getUTCMonth() + 1);
-  return date;
-}
-
-function nextEia(now: Date) {
-  const date = new Date(now);
-  const daysUntilWednesday = (3 - date.getUTCDay() + 7) % 7;
-  date.setUTCDate(date.getUTCDate() + daysUntilWednesday);
-  date.setUTCHours(15, 30, 0, 0);
-  if (date <= now) date.setUTCDate(date.getUTCDate() + 7);
-  return date;
-}
-
-function countdownLabel(target: Date, now: Date) {
-  const remainingHours = Math.max(
-    0,
-    Math.floor((target.getTime() - now.getTime()) / 3_600_000),
-  );
-  return `${Math.floor(remainingHours / 24)}D ${remainingHours % 24}H`;
-}
-
-function upcomingCatalysts(now: Date): Catalyst[] {
-  return [
-    { label: "US NFP", date: nextNfp(now) },
-    { label: "US CPI", date: nextCpi(now) },
-    { label: "EIA OIL", date: nextEia(now) },
-  ];
+function catalystLabel(title: string) {
+  return title
+    .replace(/^U\.?S\.?\s+/i, "US ")
+    .replace(/\s+(y\/y|m\/m|q\/q)$/i, "")
+    .trim()
+    .toUpperCase();
 }
 
 export default function MacroCatalystStrip() {
-  const [now, setNow] = useState(() => new Date());
+  const [events, setEvents] = useState<EconomicCalendarEvent[]>([]);
+  const [now, setNow] = useState(() => Date.now());
+  const [notice, setNotice] = useState<string>();
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(timer);
+    let active = true;
+    let controller: AbortController | null = null;
+    const refresh = async () => {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      try {
+        const data = await getEconomicCalendar(request.signal);
+        if (!active) return;
+        setEvents(data.events);
+        setNotice(data.notice);
+      } catch (error) {
+        if (!active || request.signal.aborted) return;
+        setNotice(error instanceof Error ? error.message : "Economic catalyst data unavailable.");
+      }
+    };
+    void refresh();
+    const refreshTimer = window.setInterval(() => void refresh(), 5 * 60_000);
+    const clockTimer = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => {
+      active = false;
+      window.clearInterval(refreshTimer);
+      window.clearInterval(clockTimer);
+      controller?.abort();
+    };
   }, []);
+
+  const nextCatalysts = useMemo(
+    () => events
+      .filter((event) =>
+        event.country === "USD" &&
+        event.impact === "HIGH IMPACT" &&
+        event.timestamp > now,
+      )
+      .sort((left, right) => left.timestamp - right.timestamp)
+      .slice(0, 3),
+    [events, now],
+  );
 
   return (
     <div className="flex min-w-0 items-center justify-between gap-2 overflow-x-auto border border-[#1F1F1F] bg-[#050505] px-3 py-2 font-mono text-[8px] tracking-[0.06em]">
       <span className="shrink-0 text-slate-600">NEXT CATALYSTS</span>
-      {upcomingCatalysts(now).map((catalyst) => (
-        <span key={catalyst.label} className="shrink-0 text-amber-200/90">
-          {catalyst.label} IN {countdownLabel(catalyst.date, now)}
-        </span>
-      ))}
+      {nextCatalysts.length > 0
+        ? nextCatalysts.map((event) => (
+            <span key={event.id} title={new Date(event.timestamp).toISOString()} className="shrink-0 text-amber-200/90">
+              {catalystLabel(event.title)} IN {countdownLabel(event.timestamp, now)}
+            </span>
+          ))
+        : (
+          <span className="shrink-0 text-slate-500">
+            {notice ? "LIVE CALENDAR UNAVAILABLE" : "NO UPCOMING HIGH-IMPACT USD RELEASES"}
+          </span>
+        )}
     </div>
   );
 }

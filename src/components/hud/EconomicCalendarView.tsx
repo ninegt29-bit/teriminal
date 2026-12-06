@@ -1,133 +1,23 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { getEconomicCalendar } from "@/services/clientFeeds";
+import type {
+  CentralBankRate,
+  EconomicCalendarEvent,
+  EconomicCalendarResponse,
+} from "@/types/intelligence";
 
-type Impact = "HIGH IMPACT" | "MEDIUM";
-type Region = "USD" | "ASIA/IDR";
-type CalendarFilter = "ALL" | "HIGH IMPACT" | Region;
-
-type CalendarEvent = {
-  id: string;
-  name: string;
-  region: Region;
-  impact: Impact;
-  schedule: string;
-  releaseAt: number | null;
-};
-
-type PolicyRate = {
-  bank: string;
-  region: string;
-  rate: string;
-  stance: "HOLD" | "CUTTING" | "HAWKISH" | "UNAVAILABLE";
-};
+type CalendarFilter = "ALL" | "HIGH IMPACT" | "USD" | "ASIA/IDR";
 
 const filters: CalendarFilter[] = ["ALL", "HIGH IMPACT", "USD", "ASIA/IDR"];
-
-function nextMonthlyRelease(day: number, hour: number, minute: number, now: number) {
-  const current = new Date(now);
-  for (let monthOffset = 0; monthOffset < 14; monthOffset += 1) {
-    const candidate = Date.UTC(
-      current.getUTCFullYear(),
-      current.getUTCMonth() + monthOffset,
-      day,
-      hour,
-      minute,
-    );
-    if (candidate > now) return candidate;
-  }
-  return null;
-}
-
-function nextMonthEndRelease(hour: number, minute: number, now: number) {
-  const current = new Date(now);
-  for (let monthOffset = 0; monthOffset < 14; monthOffset += 1) {
-    const monthStart = Date.UTC(current.getUTCFullYear(), current.getUTCMonth() + monthOffset, 1);
-    const candidate = Date.UTC(
-      new Date(monthStart).getUTCFullYear(),
-      new Date(monthStart).getUTCMonth() + 1,
-      0,
-      hour,
-      minute,
-    );
-    if (candidate > now) return candidate;
-  }
-  return null;
-}
-
-function nextFirstFriday(now: number) {
-  const current = new Date(now);
-  for (let monthOffset = 0; monthOffset < 14; monthOffset += 1) {
-    const year = current.getUTCFullYear();
-    const month = current.getUTCMonth() + monthOffset;
-    const first = new Date(Date.UTC(year, month, 1, 13, 30));
-    const firstFriday = 1 + ((5 - first.getUTCDay() + 7) % 7);
-    const candidate = Date.UTC(year, month, firstFriday, 13, 30);
-    if (candidate > now) return candidate;
-  }
-  return null;
-}
-
-function makeEvents(now: number): CalendarEvent[] {
-  return [
-    {
-      id: "us-cpi",
-      name: "US CPI Inflation",
-      region: "USD",
-      impact: "HIGH IMPACT",
-      schedule: "Approx. 12th–14th monthly · 13:30 UTC",
-      releaseAt: nextMonthlyRelease(13, 13, 30, now),
-    },
-    {
-      id: "us-ppi",
-      name: "US PPI",
-      region: "USD",
-      impact: "MEDIUM",
-      schedule: "Approx. mid-month · 13:30 UTC",
-      releaseAt: nextMonthlyRelease(15, 13, 30, now),
-    },
-    {
-      id: "fomc",
-      name: "FOMC Interest Rate Decision",
-      region: "USD",
-      impact: "HIGH IMPACT",
-      schedule: "By official FOMC meeting calendar",
-      releaseAt: null,
-    },
-    {
-      id: "us-nfp",
-      name: "US Non-Farm Payrolls",
-      region: "USD",
-      impact: "HIGH IMPACT",
-      schedule: "First Friday monthly · 13:30 UTC",
-      releaseAt: nextFirstFriday(now),
-    },
-    {
-      id: "us-gdp",
-      name: "US GDP Growth",
-      region: "USD",
-      impact: "HIGH IMPACT",
-      schedule: "Quarterly · official release calendar",
-      releaseAt: null,
-    },
-    {
-      id: "bi-rate",
-      name: "Bank Indonesia BI-Rate",
-      region: "ASIA/IDR",
-      impact: "HIGH IMPACT",
-      schedule: "Monthly · Bank Indonesia calendar",
-      releaseAt: null,
-    },
-    {
-      id: "china-pmi",
-      name: "China PMI",
-      region: "ASIA/IDR",
-      impact: "MEDIUM",
-      schedule: "Approx. month-end · 01:30 UTC",
-      releaseAt: nextMonthEndRelease(1, 30, now),
-    },
-  ];
-}
+const initialData: EconomicCalendarResponse = {
+  events: [],
+  rates: [],
+  source: "FOREXFACTORY PUBLIC CALENDAR / FRED CSV",
+  live: false,
+  updatedAt: "",
+};
 
 function formatTime(timestamp: number, timeZone: string) {
   return new Intl.DateTimeFormat("en-GB", {
@@ -140,27 +30,64 @@ function formatTime(timestamp: number, timeZone: string) {
   }).format(new Date(timestamp));
 }
 
-const policyRates: PolicyRate[] = [
-  { bank: "Federal Reserve", region: "UNITED STATES", rate: "—", stance: "UNAVAILABLE" },
-  { bank: "European Central Bank", region: "EURO AREA", rate: "—", stance: "UNAVAILABLE" },
-  { bank: "Bank of England", region: "UNITED KINGDOM", rate: "—", stance: "UNAVAILABLE" },
-  { bank: "Bank of Japan", region: "JAPAN", rate: "—", stance: "UNAVAILABLE" },
-  { bank: "People's Bank of China", region: "CHINA", rate: "—", stance: "UNAVAILABLE" },
-  { bank: "Bank Indonesia", region: "INDONESIA", rate: "—", stance: "UNAVAILABLE" },
-];
+function eventRegion(event: EconomicCalendarEvent): "USD" | "ASIA/IDR" | "OTHER" {
+  if (event.country === "USD") return "USD";
+  if (["JPY", "CNY", "AUD"].includes(event.country)) return "ASIA/IDR";
+  return "OTHER";
+}
+
+function policyStance(rate: CentralBankRate): string {
+  if (rate.ratePercent === null) return "UNAVAILABLE";
+  if (rate.kind === "TREASURY YIELD") return "MARKET YIELD";
+  return "LIVE RATE";
+}
+
+function formatRate(rate: number | null) {
+  return rate === null ? "—" : `${rate.toFixed(2)}%`;
+}
 
 export default function EconomicCalendarView() {
   const [filter, setFilter] = useState<CalendarFilter>("ALL");
-  const events = useMemo(() => makeEvents(Date.now()), []);
-  const visibleEvents = events
-    .filter((event) => filter === "ALL" || (filter === "HIGH IMPACT"
-      ? event.impact === "HIGH IMPACT"
-      : event.region === filter))
-    .sort((left, right) => {
-      if (left.releaseAt === null) return right.releaseAt === null ? 0 : 1;
-      if (right.releaseAt === null) return -1;
-      return left.releaseAt - right.releaseAt;
-    });
+  const [data, setData] = useState(initialData);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    let controller: AbortController | null = null;
+    const refresh = async () => {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      try {
+        const response = await getEconomicCalendar(request.signal);
+        if (active) setData(response);
+      } catch (error) {
+        if (!active || request.signal.aborted) return;
+        setData((current) => ({
+          ...current,
+          live: false,
+          notice: error instanceof Error ? error.message : "Economic calendar is unavailable.",
+        }));
+      } finally {
+        if (active && controller === request) setLoading(false);
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 5 * 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      controller?.abort();
+    };
+  }, []);
+
+  const visibleEvents = useMemo(() => data.events
+    .filter((event) => {
+      if (filter === "ALL") return true;
+      if (filter === "HIGH IMPACT") return event.impact === "HIGH IMPACT";
+      return eventRegion(event) === filter;
+    })
+    .sort((left, right) => left.timestamp - right.timestamp), [data.events, filter]);
 
   return (
     <section aria-label="Economic calendar dashboard" className="custom-scrollbar absolute inset-x-0 bottom-[42px] top-20 overflow-y-auto bg-black px-3 pb-8 pt-4 sm:px-5 lg:px-7">
@@ -168,8 +95,17 @@ export default function EconomicCalendarView() {
         <section className="col-span-12 min-w-0 border border-[#1F1F1F] lg:col-span-8">
           <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[#1F1F1F] bg-[#050505] px-3 py-3">
             <div>
-              <p className="font-mono text-[8px] tracking-[0.15em] text-sky-300">GLOBAL MACRO // UPCOMING RELEASES</p>
+              <p className="font-mono text-[8px] tracking-[0.15em] text-sky-300">GLOBAL MACRO // LIVE RELEASES</p>
               <h1 className="mt-1 text-[14px] font-medium text-slate-100">GLOBAL MACRO ECONOMIC CALENDAR</h1>
+              <p className={`mt-1 font-mono text-[7px] ${data.live ? "text-emerald-300" : "text-amber-300"}`}>
+                {loading
+                  ? "CONNECTING..."
+                  : data.live
+                    ? "LIVE // FOREXFACTORY & FRED"
+                    : data.events.length > 0 || data.rates.length > 0
+                      ? "PARTIAL LIVE DATA"
+                      : "LIVE DATA UNAVAILABLE"}
+              </p>
             </div>
             <div className="flex flex-wrap gap-1" role="group" aria-label="Filter economic calendar">
               {filters.map((item) => (
@@ -190,61 +126,83 @@ export default function EconomicCalendarView() {
             </div>
           </header>
 
+          {data.notice && (
+            <p className="border-b border-amber-400/20 px-3 py-2 font-mono text-[8px] leading-relaxed text-amber-200/80">
+              {data.notice}
+            </p>
+          )}
+
           <div className="custom-scrollbar overflow-x-auto">
-            <div className="min-w-[700px]">
-              <div className="grid grid-cols-[minmax(160px,1.3fr)_110px_145px_90px_90px] gap-2 border-b border-[#1F1F1F] px-3 py-2 font-mono text-[7px] tracking-[0.08em] text-slate-600">
-                <span>RELEASE</span><span>IMPACT</span><span>SCHEDULE / UTC · WIB</span><span className="text-right">PREVIOUS</span><span className="text-right">FORECAST</span>
+            <div className="min-w-[850px]">
+              <div className="grid grid-cols-[minmax(170px,1.3fr)_100px_140px_90px_90px_90px] gap-2 border-b border-[#1F1F1F] px-3 py-2 font-mono text-[7px] tracking-[0.08em] text-slate-600">
+                <span>RELEASE</span><span>IMPACT</span><span>SCHEDULE / UTC · WIB</span><span className="text-right">PREVIOUS</span><span className="text-right">FORECAST</span><span className="text-right">ACTUAL</span>
               </div>
               {visibleEvents.map((event) => (
-                <article key={event.id} className="grid grid-cols-[minmax(160px,1.3fr)_110px_145px_90px_90px] items-center gap-2 border-b border-[#1F1F1F]/70 px-3 py-3 last:border-0">
+                <article key={event.id} className="grid grid-cols-[minmax(170px,1.3fr)_100px_140px_90px_90px_90px] items-center gap-2 border-b border-[#1F1F1F]/70 px-3 py-3 last:border-0">
                   <div className="min-w-0">
-                    <h2 className="truncate text-[10px] text-slate-200">{event.name}</h2>
-                    <span className="mt-1 block font-mono text-[7px] text-slate-600">{event.region}</span>
+                    <h2 className="truncate text-[10px] text-slate-200">{event.title}</h2>
+                    <span className="mt-1 block font-mono text-[7px] text-slate-600">{event.country}</span>
                   </div>
                   <span className={`w-fit border px-1.5 py-1 font-mono text-[7px] ${
                     event.impact === "HIGH IMPACT"
                       ? "border-rose-400/25 text-rose-300"
-                      : "border-amber-400/25 text-amber-200"
+                      : event.impact === "MEDIUM"
+                        ? "border-amber-400/25 text-amber-200"
+                        : "border-[#1F1F1F] text-slate-500"
                   }`}>
                     {event.impact}
                   </span>
                   <div className="font-mono text-[7px] leading-relaxed text-slate-400">
-                    {event.releaseAt === null
-                      ? event.schedule
-                      : <>{formatTime(event.releaseAt, "UTC")} UTC<br />{formatTime(event.releaseAt, "Asia/Jakarta")} WIB</>}
+                    {formatTime(event.timestamp, "UTC")} UTC<br />
+                    {formatTime(event.timestamp, "Asia/Jakarta")} WIB
                   </div>
-                  <span className="text-right font-mono text-[9px] tabular-nums text-slate-500">—</span>
-                  <span className="text-right font-mono text-[9px] tabular-nums text-slate-500">—</span>
+                  <span className="text-right font-mono text-[9px] tabular-nums text-slate-400">{event.previous ?? "—"}</span>
+                  <span className="text-right font-mono text-[9px] tabular-nums text-slate-400">{event.forecast ?? "—"}</span>
+                  <span className={`text-right font-mono text-[9px] tabular-nums ${event.actual ? "text-sky-200" : "text-slate-600"}`}>{event.actual ?? "—"}</span>
                 </article>
               ))}
+              {visibleEvents.length === 0 && (
+                <p className="px-3 py-8 text-center font-mono text-[8px] text-slate-500">
+                  {loading ? "LOADING RELEASES..." : "NO MATCHING EVENTS IN THIS WEEK'S PUBLIC FEED."}
+                </p>
+              )}
             </div>
           </div>
-          <p className="border-t border-[#1F1F1F] px-3 py-2 font-mono text-[7px] leading-relaxed text-amber-200/70">
-            Dates marked approximate are rule-based estimates, not official release notices. Previous/forecast figures and variable meeting dates require a verified live calendar provider and are not fabricated here.
+          <p className="border-t border-[#1F1F1F] px-3 py-2 font-mono text-[7px] leading-relaxed text-slate-600">
+            SOURCE: {data.source}{data.updatedAt ? ` // UPDATED ${formatTime(Date.parse(data.updatedAt), "UTC")} UTC` : ""}. Times are rendered from provider timestamps.
           </p>
         </section>
 
         <aside className="col-span-12 min-w-0 border border-[#1F1F1F] lg:col-span-4">
           <header className="border-b border-[#1F1F1F] bg-[#050505] px-3 py-3">
-            <p className="font-mono text-[8px] tracking-[0.15em] text-violet-300">POLICY WATCH // REFERENCE REQUIRED</p>
-            <h2 className="mt-1 text-[13px] font-medium text-slate-100">CENTRAL BANK POLICY RATES</h2>
+            <p className="font-mono text-[8px] tracking-[0.15em] text-violet-300">
+              {data.live ? "LIVE" : data.rates.length > 0 ? "PARTIAL" : "OFFLINE"} // FRED &amp; FOREXFACTORY
+            </p>
+            <h2 className="mt-1 text-[13px] font-medium text-slate-100">CENTRAL BANK &amp; RATE SERIES</h2>
           </header>
           <div className="divide-y divide-[#1F1F1F]">
-            {policyRates.map((item) => (
-              <div key={item.bank} className="grid grid-cols-[minmax(0,1fr)_65px] items-center gap-2 px-3 py-3">
+            {data.rates.map((item) => (
+              <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_75px] items-center gap-2 px-3 py-3">
                 <div className="min-w-0">
-                  <h3 className="truncate text-[10px] text-slate-200">{item.bank}</h3>
-                  <p className="mt-1 font-mono text-[7px] text-slate-600">{item.region}</p>
+                  <h3 className="truncate text-[10px] text-slate-200">{item.institution}</h3>
+                  <p className="mt-1 truncate font-mono text-[7px] text-slate-600">
+                    {item.region} · {item.series}{item.observationDate ? ` · ${item.observationDate}` : ""}
+                  </p>
                 </div>
                 <div className="text-right">
-                  <p className="font-mono text-[10px] tabular-nums text-slate-400">{item.rate}</p>
-                  <span className="font-mono text-[6px] text-amber-200/70">{item.stance}</span>
+                  <p className={`font-mono text-[10px] tabular-nums ${item.ratePercent === null ? "text-slate-500" : "text-emerald-300"}`}>
+                    {formatRate(item.ratePercent)}
+                  </p>
+                  <span className="font-mono text-[6px] text-slate-500">{policyStance(item)}</span>
                 </div>
               </div>
             ))}
+            {data.rates.length === 0 && (
+              <p className="px-3 py-6 font-mono text-[8px] text-slate-500">FRED RATE SERIES UNAVAILABLE.</p>
+            )}
           </div>
-          <p className="border-t border-[#1F1F1F] px-3 py-2 font-mono text-[7px] leading-relaxed text-amber-200/70">
-            Live policy-rate source is not configured. Values and HOLD/CUTTING/HAWKISH states remain unavailable until verified.
+          <p className="border-t border-[#1F1F1F] px-3 py-2 font-mono text-[7px] leading-relaxed text-slate-600">
+            FRED observations may have publication lag. DFF is the effective federal funds rate; DGS10 is the 10-year Treasury market yield.
           </p>
         </aside>
       </div>

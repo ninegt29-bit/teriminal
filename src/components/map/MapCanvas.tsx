@@ -532,7 +532,7 @@ export default function MapCanvas({
         type: "circle",
         source: "vessel-telemetry",
         paint: {
-          "circle-radius": 6,
+          "circle-radius": 5,
           "circle-color": [
             "match",
             ["get", "type"],

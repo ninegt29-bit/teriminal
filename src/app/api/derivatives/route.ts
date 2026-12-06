@@ -101,44 +101,60 @@ async function loadTopMovers(): Promise<{ gainers: DerivativesMover[]; losers: D
 }
 
 async function loadContract(symbol: DerivativesContract["symbol"]): Promise<ContractResult> {
+  const instrument = symbol === "BTCUSDT" ? "BTC-USDT-SWAP" : "ETH-USDT-SWAP";
   const [fundingResult, interestResult] = await Promise.allSettled([
-    fetchJson(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${symbol}`),
-    fetchJson(`https://fapi.binance.com/fapi/v1/openInterest?symbol=${symbol}`),
+    fetchJson(`https://www.okx.com/api/v5/public/funding-rate?instId=${instrument}`),
+    fetchJson(`https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId=${instrument}`),
   ]);
   const errors: string[] = [];
   let fundingRate: number | null = null;
   let nextFundingTime: number | null = null;
   let openInterest: number | null = null;
+  let fundingLive = false;
+  let interestLive = false;
 
   if (fundingResult.status === "fulfilled") {
-    if (isRecord(fundingResult.value)) {
-      const rate = numericValue(fundingResult.value.lastFundingRate);
+    if (
+      isRecord(fundingResult.value) &&
+      fundingResult.value.code === "0" &&
+      Array.isArray(fundingResult.value.data) &&
+      isRecord(fundingResult.value.data[0])
+    ) {
+      const payload = fundingResult.value.data[0];
+      const rate = numericValue(payload.fundingRate);
       fundingRate = rate === null ? null : rate * 100;
-      nextFundingTime = numericValue(fundingResult.value.nextFundingTime);
+      nextFundingTime = numericValue(payload.nextFundingTime);
+      fundingLive = fundingRate !== null;
     } else {
-      errors.push(`${symbol} funding response was invalid.`);
+      errors.push(`${symbol} funding response was invalid or rejected by OKX.`);
     }
   } else {
     errors.push(fundingResult.reason instanceof Error
-      ? `${symbol} funding: ${fundingResult.reason.message}`
+      ? `${symbol} OKX funding: ${fundingResult.reason.message}`
       : `${symbol} funding data is unavailable.`);
   }
 
   if (interestResult.status === "fulfilled") {
-    if (isRecord(interestResult.value)) {
-      openInterest = numericValue(interestResult.value.openInterest);
+    if (
+      isRecord(interestResult.value) &&
+      interestResult.value.code === "0" &&
+      Array.isArray(interestResult.value.data) &&
+      isRecord(interestResult.value.data[0])
+    ) {
+      openInterest = numericValue(interestResult.value.data[0].oi);
+      interestLive = openInterest !== null;
     } else {
-      errors.push(`${symbol} open-interest response was invalid.`);
+      errors.push(`${symbol} open-interest response was invalid or rejected by OKX.`);
     }
   } else {
     errors.push(interestResult.reason instanceof Error
-      ? `${symbol} open interest: ${interestResult.reason.message}`
+      ? `${symbol} OKX open interest: ${interestResult.reason.message}`
       : `${symbol} open interest is unavailable.`);
   }
 
   return {
     contract: { symbol, fundingRate, openInterest, nextFundingTime },
-    live: fundingResult.status === "fulfilled" || interestResult.status === "fulfilled",
+    live: fundingLive || interestLive,
     errors,
   };
 }
@@ -185,8 +201,8 @@ export async function GET() {
   }
   if (contractsResult.status === "rejected") {
     errors.push(contractsResult.reason instanceof Error
-      ? `Binance Futures: ${contractsResult.reason.message}`
-      : "Binance Futures data is unavailable.");
+      ? `OKX swaps: ${contractsResult.reason.message}`
+      : "OKX swaps data is unavailable.");
   }
 
   const liveContracts = contractsResult.status === "fulfilled"
@@ -238,7 +254,7 @@ export async function GET() {
     losers: moversResult.status === "fulfilled"
       ? moversResult.value.losers
       : previous?.losers ?? [],
-    source: "COINGECKO GLOBAL / MARKETS + BINANCE FUTURES",
+    source: "COINGECKO GLOBAL / MARKETS + OKX SWAPS",
     live: hasLiveData,
     notice: errors.length > 0 ? errors.join(" ") : undefined,
     updatedAt: new Date().toISOString(),

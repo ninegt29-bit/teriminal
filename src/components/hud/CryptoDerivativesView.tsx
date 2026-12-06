@@ -14,7 +14,7 @@ const emptyData: DerivativesResponse = {
   ],
   gainers: [],
   losers: [],
-  source: "COINGECKO / BINANCE FUTURES",
+  source: "COINGECKO / OKX SWAPS",
   live: false,
   updatedAt: "",
 };
@@ -126,7 +126,7 @@ export default function CryptoDerivativesView() {
                 key={symbol}
                 label={`${symbol.slice(0, -4)} FUNDING`}
                 value={formatFunding(contract?.fundingRate ?? null)}
-                source="BINANCE PERP"
+                source="OKX SWAP"
               />
             );
           })}
@@ -135,7 +135,7 @@ export default function CryptoDerivativesView() {
         <div className="mt-4 grid grid-cols-12 items-start gap-3">
           <section className="col-span-12 min-w-0 border border-[#1F1F1F] lg:col-span-8">
             <header className="border-b border-[#1F1F1F] bg-[#050505] px-3 py-3">
-              <p className="font-mono text-[8px] tracking-[0.14em] text-sky-300">BINANCE FUTURES // USDT-M PERPETUALS</p>
+              <p className="font-mono text-[8px] tracking-[0.14em] text-sky-300">OKX // USDT PERPETUAL SWAPS</p>
               <h2 className="mt-1 text-[12px] font-medium text-slate-100">FUNDING RATE &amp; OPEN INTEREST</h2>
             </header>
             <div className="custom-scrollbar overflow-x-auto">
@@ -169,7 +169,7 @@ export default function CryptoDerivativesView() {
               </div>
             </div>
             <p className="border-t border-[#1F1F1F] px-3 py-2 font-mono text-[7px] leading-relaxed text-slate-600">
-              Funding is shown as a percentage per funding interval. Open interest uses Binance Futures provider units; rate limits may leave individual fields unavailable.
+              Funding is shown as a percentage per funding interval. Open interest uses OKX-reported swap contract units; provider limits may leave individual fields unavailable.
             </p>
           </section>
 

@@ -205,9 +205,9 @@ function modeledVessels(now: number): VesselTelemetry[] {
     "BULK",
   ];
   return points.flatMap((point, pointIndex) =>
-    Array.from({ length: 5 }, (_, vesselIndex) => {
+    Array.from({ length: 13 }, (_, vesselIndex) => {
       const progress = (
-        (now / 1000 / 90 + vesselIndex / 5 + pointIndex / 7) % 1
+        (now / 1000 / 90 + vesselIndex / 13 + pointIndex / 7) % 1
       ) * (point.corridor.length - 1);
       const segment = Math.min(Math.floor(progress), point.corridor.length - 2);
       const segmentProgress = progress - segment;

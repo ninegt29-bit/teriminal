@@ -220,6 +220,37 @@ export type DerivativesResponse = {
   updatedAt: string;
 };
 
+export type EconomicCalendarEvent = {
+  id: string;
+  title: string;
+  country: string;
+  impact: "HIGH IMPACT" | "MEDIUM" | "LOW";
+  date: string;
+  timestamp: number;
+  previous: string | null;
+  forecast: string | null;
+  actual: string | null;
+};
+
+export type CentralBankRate = {
+  id: string;
+  institution: string;
+  region: string;
+  ratePercent: number | null;
+  observationDate: string | null;
+  series: string;
+  kind: "POLICY RATE" | "TREASURY YIELD";
+};
+
+export type EconomicCalendarResponse = {
+  events: EconomicCalendarEvent[];
+  rates: CentralBankRate[];
+  source: string;
+  live: boolean;
+  notice?: string;
+  updatedAt: string;
+};
+
 export type PredictionsResponse = {
   predictions: PredictionMarket[];
   source: string;

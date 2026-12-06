@@ -3,6 +3,7 @@ import type {
   FlightResponse,
   CountryProfile,
   DerivativesResponse,
+  EconomicCalendarResponse,
   MaritimeResponse,
   MarketsResponse,
   NewsFeedCategory,
@@ -59,6 +60,10 @@ export function getMarketQuotes(signal?: AbortSignal): Promise<MarketsResponse> 
 
 export function getCryptoDerivatives(signal?: AbortSignal): Promise<DerivativesResponse> {
   return getJSON("/api/derivatives", signal);
+}
+
+export function getEconomicCalendar(signal?: AbortSignal): Promise<EconomicCalendarResponse> {
+  return getJSON("/api/economic-calendar", signal);
 }
 
 export function getPredictionMarkets(
