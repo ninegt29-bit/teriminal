@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import {
   Activity,
+  BookOpen,
   Globe2,
   LoaderCircle,
   Search,
 } from "lucide-react";
-import type { TerminalMode } from "@/types/intelligence";
+import type { MarketQuote, TerminalMode } from "@/types/intelligence";
 
 export type DashboardTab =
   | "GLOBE RADAR"
@@ -28,37 +29,86 @@ type Props = {
   activeTab: DashboardTab;
   onSelectTab: (tab: DashboardTab) => void;
   airTrafficEnabled: boolean;
+  quotes: MarketQuote[];
   onSelectMode: (mode: TerminalMode) => void;
   onSearch: (query: string) => Promise<void>;
+  onOpenGuide: () => void;
 };
+
+function isSessionOpen(
+  date: Date,
+  timeZone: string,
+  openHour: number,
+  openMinute: number,
+  closeHour: number,
+  closeMinute: number,
+) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const weekday = parts.find((part) => part.type === "weekday")?.value;
+  const hour = Number(parts.find((part) => part.type === "hour")?.value);
+  const minute = Number(parts.find((part) => part.type === "minute")?.value);
+  if (!["Mon", "Tue", "Wed", "Thu", "Fri"].includes(weekday ?? "")) return false;
+  const localMinutes = hour * 60 + minute;
+  return localMinutes >= openHour * 60 + openMinute &&
+    localMinutes < closeHour * 60 + closeMinute;
+}
 
 export default function HeaderBar({
   activeTab,
   onSelectTab,
   airTrafficEnabled,
+  quotes,
   onSelectMode,
   onSearch,
+  onOpenGuide,
 }: Props) {
   const [utc, setUtc] = useState("--:--:--");
+  const [now, setNow] = useState<Date | null>(null);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
 
   useEffect(() => {
-    const update = () =>
-      setUtc(
-        new Intl.DateTimeFormat("en-GB", {
+    const update = () => {
+      const current = new Date();
+      setNow(current);
+      setUtc(new Intl.DateTimeFormat("en-GB", {
           timeZone: "UTC",
           hour: "2-digit",
           minute: "2-digit",
           second: "2-digit",
           hour12: false,
-        }).format(new Date()),
-      );
+        }).format(current));
+    };
     update();
     const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  const vixChange = quotes.find((quote) => quote.symbol === "^VIX")?.changePercent;
+  const goldChange = quotes.find((quote) => quote.symbol === "GC=F")?.changePercent;
+  const bitcoinChange = quotes.find((quote) => quote.symbol === "BTC-USD")?.changePercent;
+  const riskOffSignals = [vixChange, goldChange].filter(
+    (change) => change !== null && change !== undefined && change > 0,
+  ).length;
+  const riskOnSignals = [vixChange, goldChange, bitcoinChange].filter(
+    (change, index) =>
+      change !== null &&
+      change !== undefined &&
+      (index === 2 ? change > 0 : change < 0),
+  ).length;
+  const riskOn = riskOnSignals > riskOffSignals;
+  const sessions = [
+    { name: "TOKYO", timeZone: "Asia/Tokyo", openHour: 9, openMinute: 0, closeHour: 15, closeMinute: 0 },
+    { name: "LONDON", timeZone: "Europe/London", openHour: 8, openMinute: 0, closeHour: 16, closeMinute: 30 },
+    { name: "NEW YORK", timeZone: "America/New_York", openHour: 9, openMinute: 30, closeHour: 16, closeMinute: 0 },
+  ];
 
   const submitSearch = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -163,10 +213,57 @@ export default function HeaderBar({
               UTC
             </span>
           </div>
+          <div className="hidden items-center gap-1.5 lg:flex" aria-label="Global market sessions">
+            {sessions.map((session) => {
+              const open = now
+                ? isSessionOpen(
+                    now,
+                    session.timeZone,
+                    session.openHour,
+                    session.openMinute,
+                    session.closeHour,
+                    session.closeMinute,
+                  )
+                : false;
+              return (
+                <span
+                  key={session.name}
+                  title={`${session.name} local trading hours: ${open ? "open" : "closed"}`}
+                  className={`flex items-center gap-1 border px-1.5 py-1 font-mono text-[7px] ${
+                    open
+                      ? "border-emerald-400/20 text-emerald-300"
+                      : "border-[#1F1F1F] text-slate-600"
+                  }`}
+                >
+                  <span className={`h-1 w-1 rounded-full ${open ? "bg-emerald-400" : "bg-slate-700"}`} />
+                  {session.name}
+                </span>
+              );
+            })}
+          </div>
+          <span
+            title="Estimate from available daily VIX, Gold, and Bitcoin changes; defaults to risk-off until risk-on signals dominate"
+            className={`hidden border px-1.5 py-1 font-mono text-[7px] tracking-[0.04em] md:inline-flex ${
+              riskOn
+                ? "border-emerald-400/25 text-emerald-300"
+                : "border-rose-400/25 text-rose-300"
+            }`}
+          >
+            REGIME: RISK-{riskOn ? "ON" : "OFF"}
+          </span>
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="flex h-7 shrink-0 items-center gap-1 border border-[#1F1F1F] px-1.5 font-mono text-[7px] text-slate-400 transition hover:border-sky-400/30 hover:text-sky-200 sm:px-2"
+            aria-label="Open Guide Book"
+          >
+            <BookOpen size={10} />
+            GUIDE BOOK
+          </button>
         </div>
       </div>
 
-      <nav className="flex h-8 w-full items-center justify-start gap-1 overflow-x-auto border-t border-[#1F1F1F] px-2 sm:justify-center">
+      <nav className="header-tabs flex h-8 w-full items-center justify-start gap-1 overflow-x-auto border-t border-[#1F1F1F] px-2 sm:justify-center">
         {tabs.map((tab) => {
           const active = activeTab === tab;
           return (

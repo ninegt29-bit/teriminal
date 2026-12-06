@@ -1,6 +1,7 @@
 "use client";
 
-import { Activity, ArrowUpRight, ChevronRight, X } from "lucide-react";
+import { Activity, ArrowUpRight, ChevronRight, Copy, X } from "lucide-react";
+import { useState } from "react";
 import type { CountryProfile, NewsItem } from "@/types/intelligence";
 
 type Props = {
@@ -49,23 +50,63 @@ export default function IntelligenceDrawer({
   onClose,
   layout = "drawer",
 }: Props) {
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const articleParagraphs = selectedBrief?.fullContent
     ?.split(/\n\s*\n/)
     .map(cleanSummaryText)
     .filter(Boolean) ?? [];
 
+  const copySelectedBrief = async () => {
+    if (!selectedBrief) return;
+    const text = [
+      selectedBrief.headline,
+      `SOURCE: ${selectedBrief.source}`,
+      cleanSummaryText((selectedBrief.article || selectedBrief.summary).replace(/^RSS excerpt:\s*/i, "")),
+      selectedBrief.impactAssets?.length
+        ? `AFFECTED ASSETS: ${selectedBrief.impactAssets.join(", ")}`
+        : "",
+      "https://vercel.app",
+    ].filter(Boolean).join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
+    window.setTimeout(() => setCopyStatus("idle"), 1800);
+  };
+
   if (layout === "terminal") {
     return (
       <aside className="flex min-h-0 min-w-0 flex-col bg-black">
-        <div className="border-b border-[#1F1F1F] px-4 py-3">
-          <div className="font-mono text-[8px] tracking-[0.16em] text-sky-300">INTELLIGENCE BRIEF // SOURCE READER</div>
-          <h2 className="mt-1 text-[14px] font-medium text-slate-100">
-            {selectedBrief?.headline ?? "SELECT A STORY TO READ"}
-          </h2>
+        <div className="flex items-start justify-between gap-3 border-b border-[#1F1F1F] px-4 py-3">
+          <div className="min-w-0">
+            <div className="font-mono text-[8px] tracking-[0.16em] text-sky-300">INTELLIGENCE BRIEF // SOURCE READER</div>
+            <h2 className="mt-1 text-[14px] font-medium text-slate-100">
+              {selectedBrief?.headline ?? "SELECT A STORY TO READ"}
+            </h2>
+            {selectedBrief && (
+              <div className="mt-1 font-mono text-[8px] text-slate-600">
+                {selectedBrief.publishedAt} / {selectedBrief.source}
+              </div>
+            )}
+          </div>
           {selectedBrief && (
-            <div className="mt-1 font-mono text-[8px] text-slate-600">
-              {selectedBrief.publishedAt} / {selectedBrief.source}
-            </div>
+            <button
+              type="button"
+              onClick={() => void copySelectedBrief()}
+              className={`flex shrink-0 items-center gap-1 border px-2 py-1 font-mono text-[7px] ${
+                copyStatus === "copied"
+                  ? "border-emerald-400/30 text-emerald-300"
+                  : copyStatus === "failed"
+                    ? "border-rose-400/30 text-rose-300"
+                    : "border-[#1F1F1F] text-slate-400 hover:text-slate-200"
+              }`}
+              aria-live="polite"
+            >
+              <Copy size={10} />
+              {copyStatus === "copied" ? "COPIED ✓" : copyStatus === "failed" ? "COPY FAILED" : "COPY BRIEF"}
+            </button>
           )}
         </div>
         <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-4">

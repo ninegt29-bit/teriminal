@@ -275,3 +275,25 @@ button {
   color: #e0f2fe;
 }
 
+@media (max-width: 768px) {
+  .header-tabs {
+    overflow-x: auto;
+    white-space: nowrap;
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+
+  .header-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .markets-macro-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .markets-macro-main,
+  .markets-macro-aside {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+}

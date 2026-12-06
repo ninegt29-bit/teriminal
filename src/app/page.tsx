@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Layers2 } from "lucide-react";
 import AirTrafficPanel from "@/components/hud/AirTrafficPanel";
 import GlobalFeed from "@/components/hud/GlobalFeed";
+import GuideBookModal from "@/components/hud/GuideBookModal";
 import HeaderBar from "@/components/hud/HeaderBar";
 import IntelligenceDrawer from "@/components/hud/IntelligenceDrawer";
 import MaritimeDrawer from "@/components/hud/MaritimeDrawer";
@@ -46,6 +47,7 @@ import type { DashboardTab } from "@/components/hud/HeaderBar";
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<DashboardTab>("GLOBE RADAR");
+  const [guideBookOpen, setGuideBookOpen] = useState(false);
   const [activeLayers, setActiveLayers] = useState<MapLayer[]>([
     "Geopolitics",
     "Maritime",
@@ -650,9 +652,12 @@ export default function Home() {
         activeTab={activeTab}
         onSelectTab={handleTabSelect}
         airTrafficEnabled={airTrafficEnabled}
+        quotes={quotes}
         onSelectMode={handleModeSelect}
         onSearch={handleSearch}
+        onOpenGuide={() => setGuideBookOpen(true)}
       />
+      {guideBookOpen && <GuideBookModal onClose={() => setGuideBookOpen(false)} />}
       {activeTab === "GLOBE RADAR" && (
         <div className="absolute left-1/2 top-[84px] z-20 w-[min(520px,calc(100vw-24px))] -translate-x-1/2">
           <MacroCatalystStrip />

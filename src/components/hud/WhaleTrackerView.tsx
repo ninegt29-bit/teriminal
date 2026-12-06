@@ -58,6 +58,10 @@ export default function WhaleTrackerView({
   notice,
 }: Props) {
   const [sizeFilter, setSizeFilter] = useState<SizeFilter>("ALL");
+  const [copyStatus, setCopyStatus] = useState<{
+    txid: string;
+    status: "copied" | "failed";
+  } | null>(null);
   const visibleTransactions = useMemo(
     () =>
       transactions.filter((transaction) =>
@@ -86,6 +90,22 @@ export default function WhaleTrackerView({
     0,
   );
   const walletsWithBalances = wallets.filter((wallet) => wallet.balanceBtc !== null).length;
+
+  const copyTransactionBrief = async (transaction: WhaleTransaction) => {
+    const text = [
+      `${transaction.sizeTier}: ${formatBtc(transaction.amountBtc)} ${transaction.asset}`,
+      `ESTIMATED VALUE: ${formatUsd(transaction.usdValue)}`,
+      `TRANSACTION: ${transaction.hash}`,
+      "https://vercel.app",
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyStatus({ txid: transaction.txid, status: "copied" });
+    } catch {
+      setCopyStatus({ txid: transaction.txid, status: "failed" });
+    }
+    window.setTimeout(() => setCopyStatus(null), 1800);
+  };
 
   return (
     <section aria-label="Whale tracker dashboard" className="custom-scrollbar absolute inset-x-0 bottom-[42px] top-20 overflow-y-auto bg-black px-3 pb-8 pt-4 sm:px-5 lg:px-8">
@@ -206,7 +226,25 @@ export default function WhaleTrackerView({
                       {transaction.sizeTier} ({transaction.sizeTier === "WHALE" ? "$500K+" : transaction.sizeTier === "MEGA WHALE" ? "$5M+" : "$25M+"})
                     </span>
                   </div>
-                  <span className="mt-1 block font-mono text-[7px] text-slate-600">{transaction.flowType}{" // "}{transaction.asset}</span>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="font-mono text-[7px] text-slate-600">{transaction.flowType}{" // "}{transaction.asset}</span>
+                    <button
+                      type="button"
+                      onClick={() => void copyTransactionBrief(transaction)}
+                      className={`font-mono text-[7px] ${
+                        copyStatus?.txid === transaction.txid && copyStatus.status === "copied"
+                          ? "text-emerald-300"
+                          : copyStatus?.txid === transaction.txid
+                            ? "text-rose-300"
+                            : "text-slate-500 hover:text-sky-200"
+                      }`}
+                      aria-live="polite"
+                    >
+                      {copyStatus?.txid === transaction.txid
+                        ? copyStatus.status === "copied" ? "COPIED ✓" : "COPY FAILED"
+                        : "COPY BRIEF"}
+                    </button>
+                  </div>
                 </div>
                 <span className="text-right font-mono text-[9px] tabular-nums text-slate-300">{formatBtc(transaction.amountBtc)}</span>
                 <span className="text-right font-mono text-[9px] tabular-nums text-slate-100">{formatUsd(transaction.usdValue)}</span>
