@@ -176,7 +176,9 @@ export default function EconomicCalendarView() {
         <aside className="col-span-12 min-w-0 border border-[#1F1F1F] lg:col-span-4">
           <header className="border-b border-[#1F1F1F] bg-[#050505] px-3 py-3">
             <p className="font-mono text-[8px] tracking-[0.15em] text-violet-300">
-              {data.live ? "LIVE" : data.rates.length > 0 ? "PARTIAL" : "OFFLINE"} // FRED &amp; FOREXFACTORY
+              {data.live ? "LIVE" : data.rates.length > 0 ? "PARTIAL" : "OFFLINE"}
+              {" // "}
+              FRED &amp; FOREXFACTORY
             </p>
             <h2 className="mt-1 text-[13px] font-medium text-slate-100">CENTRAL BANK &amp; RATE SERIES</h2>
           </header>
