@@ -46,17 +46,17 @@ const wallets: WalletDefinition[] = [
   {
     id: "binance-cold-reserve",
     name: "Binance Cold Reserve",
-    address: "bc1qgdjqv0av3q56jvd82tkdjpy7gdp9ut8tlqmgrpmv24sq90ecnvqqjwvw97",
+    address: "34xp4vRoCGJym3xR7yCVPFHoCNxv4Twseo",
   },
   {
     id: "bitfinex-cold-storage",
     name: "Bitfinex Cold Storage",
-    address: "bc1qazcm763858nkj2dj986etajv6wquslv8uxwczt",
+    address: "bc1qgdjqv0av3q56jvd82tkdjpy7gdp9ut8tlqmgrpmv24sq90ecnvqqjwvw97",
   },
   {
     id: "us-gov-seized-funds",
     name: "US Gov Seized Funds",
-    address: null,
+    address: "bc1qa5wkgaew2dkv56kfvj49j0av5nml45x9ek9hz6",
   },
 ];
 

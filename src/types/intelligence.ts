@@ -193,6 +193,33 @@ export type MarketsResponse = {
   updatedAt: string;
 };
 
+export type DerivativesContract = {
+  symbol: "BTCUSDT" | "ETHUSDT";
+  fundingRate: number | null;
+  openInterest: number | null;
+  nextFundingTime: number | null;
+};
+
+export type DerivativesMover = {
+  id: string;
+  name: string;
+  symbol: string;
+  priceUsd: number | null;
+  changePercent24h: number;
+};
+
+export type DerivativesResponse = {
+  globalMarketCapUsd: number | null;
+  bitcoinDominancePercent: number | null;
+  contracts: DerivativesContract[];
+  gainers: DerivativesMover[];
+  losers: DerivativesMover[];
+  source: string;
+  live: boolean;
+  notice?: string;
+  updatedAt: string;
+};
+
 export type PredictionsResponse = {
   predictions: PredictionMarket[];
   source: string;

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Layers2 } from "lucide-react";
 import AirTrafficPanel from "@/components/hud/AirTrafficPanel";
+import CryptoDerivativesView from "@/components/hud/CryptoDerivativesView";
+import EconomicCalendarView from "@/components/hud/EconomicCalendarView";
 import GlobalFeed from "@/components/hud/GlobalFeed";
 import GuideBookModal from "@/components/hud/GuideBookModal";
 import HeaderBar from "@/components/hud/HeaderBar";
@@ -768,6 +770,8 @@ export default function Home() {
           notice={whaleNotice}
         />
       )}
+      {activeTab === "ECONOMIC CALENDAR" && <EconomicCalendarView />}
+      {activeTab === "CRYPTO DERIVATIVES" && <CryptoDerivativesView />}
       {activeTab === "MARITIME INTEL" && selectedChokepoint && (
         <section className="absolute inset-x-4 bottom-[50px] top-[84px] z-10 min-h-0 md:inset-x-auto md:right-5 md:w-[390px]">
           <MaritimeDrawer

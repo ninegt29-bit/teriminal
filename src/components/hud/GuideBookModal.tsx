@@ -13,44 +13,53 @@ const chapters = [
     ],
   },
   {
-    title: "Jalur Laut & Warna Kapal",
+    title: "Jalur Laut & 4 Warna Kapal",
     body: [
-      "Tab MARITIME INTEL menampilkan koridor strategis Malaka, Hormuz, Suez, Bab el-Mandeb, dan Panama. Pilih koridor untuk melihat ringkasan aktivitas serta berita maritim.",
-      "Warna marker kapal: oranye = crude tanker, cyan = container, hijau = LNG carrier, dan kuning = bulk carrier. Pesawat ditampilkan dengan simbol/warna berbeda.",
+      "Tab MARITIME INTEL menampilkan lima koridor strategis: Malaka, Hormuz, Suez, Bab el-Mandeb, dan Panama. Tombol pill di bagian atas drawer mengganti koridor terpilih serta memusatkan peta.",
+      "Warna kapal: oranye = crude tanker, cyan = container, hijau = LNG carrier, dan kuning = bulk carrier. Pesawat ditampilkan dengan simbol/warna berbeda.",
       "Ketersediaan posisi AIS dan statistik koridor bergantung pada cakupan sumber. Perhatikan label live, modeled, dan catatan sumber sebelum menarik kesimpulan.",
     ],
   },
   {
-    title: "Markets, Macro & Sesi Bursa",
+    title: "Markets, Macro & Fear/Greed",
     body: [
       "MARKETS & MACRO mengelompokkan energi, logam, saham AS dan suku bunga, serta FX dan aset digital. Harga, perubahan harian, dan sparkline berasal dari quote yang tersedia.",
-      "Strip katalis menghitung waktu menuju rilis CPI, NFP, dan inventori minyak EIA. Jadwal merupakan kalender perkiraan UTC; periksa jadwal resmi sebelum pengambilan keputusan.",
+      "Fear & Greed menampilkan indeks sentimen crypto Alternative.me. Nilai ini bukan ukuran kepastian arah harga; bila sumber gagal, aplikasi menampilkan data tidak tersedia.",
       "Quick Asset & FX Converter menerima nominal seperti “1 BTC”, “1000 USD”, atau “10 oz Gold”, lalu mengestimasi nilai USD dan IDR dari quote yang dimuat.",
-      "Sesi Tokyo, London, dan New York di header dihitung dari waktu UTC ke zona waktu lokal masing-masing, termasuk perubahan daylight saving. Jamnya indikatif dan tidak menyesuaikan semua hari libur atau jeda perdagangan.",
+      "Panel Prediction Markets membaca probabilitas YES sebagai harga pasar, bukan kepastian. Gunakan volume dan likuiditas sebagai konteks, bukan sebagai jaminan hasil.",
+      "Sesi Tokyo, London, dan New York dihitung dari waktu UTC ke zona waktu lokal masing-masing termasuk perubahan daylight saving. Jamnya indikatif dan tidak mencakup semua hari libur atau jeda perdagangan.",
     ],
   },
   {
-    title: "Prediction Markets & Fear/Greed",
+    title: "Economic Calendar & Bank Sentral",
     body: [
-      "Prediction Markets menampilkan probabilitas YES dari event yang tersedia. Probabilitas adalah harga pasar, bukan kepastian; volume dan likuiditas memengaruhi kualitas sinyal.",
-      "Crypto Fear & Greed adalah indeks sentimen historis yang dipublikasikan Alternative.me. Jika penyedia gagal, panel menampilkan status tidak tersedia dan tidak mengganti data dengan nilai rekaan.",
-      "Badge Risk-On/Risk-Off adalah pembacaan ringkas berdasarkan perubahan harian VIX, Gold, dan Bitcoin. Gunakan sebagai petunjuk, bukan rekomendasi atau prediksi.",
+      "ECONOMIC CALENDAR mengelompokkan rilis makro AS, Indonesia, dan China serta menyediakan filter dampak dan kawasan. Waktu ditampilkan dalam UTC dan WIB bila jadwal tersedia.",
+      "Kolom previous dan forecast hanya diisi ketika ada sumber data yang tersedia. Jadwal indikatif perlu diverifikasi terhadap kalender resmi bank sentral atau lembaga statistik sebelum digunakan.",
+      "Panel suku bunga kebijakan menyajikan nilai dan arah kebijakan hanya jika data dapat diverifikasi. Ketiadaan angka ditandai secara eksplisit, bukan diganti dengan perkiraan.",
+    ],
+  },
+  {
+    title: "Crypto Derivatives & Funding Rate",
+    body: [
+      "CRYPTO DERIVATIVES merangkum kapitalisasi pasar crypto global dan dominasi Bitcoin dari CoinGecko, serta funding rate perpetual dan open interest BTCUSDT/ETHUSDT dari Binance Futures.",
+      "Funding rate positif/negatif menunjukkan pembayaran periodik antar posisi long dan short; angka tersebut bukan sinyal mandiri untuk membuka posisi. Open interest adalah kontrak terbuka, bukan volume transaksi.",
+      "Top Movers membandingkan perubahan 24 jam aset yang dikembalikan provider. Rate limit atau data parsial ditandai melalui status feed dan tidak diisi dengan angka simulasi.",
     ],
   },
   {
     title: "On-Chain Whale Tracker",
     body: [
-      "WHALE TRACKER mengamati transaksi Bitcoin publik yang nilai estimasinya melampaui $500.000. Nilai USD menggunakan harga BTC yang dimuat saat data diproses.",
-      "Label ukuran: WHALE mulai $500K, MEGA WHALE mulai $5M, dan MEGALODON mulai $25M. Filter ukuran membantu menyaring tape transaksi.",
-      "Transaksi publik tidak mengungkap pemilik atau arah aliran dana dengan sendirinya. Label alamat watchlist bersifat belum terverifikasi; saldo alamat bukan bukti kepemilikan institusi.",
+      "WHALE TRACKER mengamati transaksi Bitcoin publik yang nilai estimasinya melampaui $500.000. Klasifikasi: WHALE mulai $500K, MEGA WHALE mulai $5M, dan MEGALODON mulai $25M.",
+      "Filter ukuran menyaring transaksi pada tape. Nilai USD merupakan estimasi dari jumlah output dan harga BTC/USD saat data diproses.",
+      "Transaksi publik tidak mengungkap pemilik atau arah aliran dana dengan sendirinya. Label watchlist dan alamat wallet belum tentu membuktikan kepemilikan institusi atau saldo cold storage.",
     ],
   },
   {
     title: "News Terminal & Copy Brief",
     body: [
-      "NEWS TERMINAL menyediakan filter kategori berita dan tag aset terdampak. Clustering sumber terkait membantu menemukan liputan berulang atas cerita yang sama.",
-      "Pilih berita untuk membaca ringkasan publik, sentimen, aset yang terpetakan, serta membuka tautan sumber. Konten yang tidak tersedia tetap dapat dibaca di situs penerbit.",
-      "Gunakan COPY BRIEF untuk menyalin headline atau ringkasan transaksi beserta konteks aset dan tautan AETHER TERMINAL. Tempelkan hasilnya ke kanal komunitas pilihan Anda.",
+      "NEWS TERMINAL menyediakan filter kategori, toggle dampak tinggi, badge aset terdampak, serta cluster sumber terkait untuk meninjau liputan berita.",
+      "Pilih berita untuk membaca ringkasan publik, sentimen, aset yang terpetakan, dan membuka sumber. Ketersediaan teks lengkap bergantung pada feed dan hak penggunaan konten.",
+      "COPY BRIEF menyalin headline/ringkasan atau nominal transaksi, aset, dan tautan AETHER TERMINAL ke clipboard untuk dibagikan ke komunitas.",
     ],
   },
 ];
@@ -114,7 +123,7 @@ export default function GuideBookModal({ onClose }: { onClose: () => void }) {
           </nav>
 
           <article className="custom-scrollbar min-h-0 overflow-y-auto px-4 py-5 sm:px-7 sm:py-7">
-            <p className="font-mono text-[8px] tracking-[0.16em] text-slate-600">BAB {chapterIndex + 1} / 6</p>
+            <p className="font-mono text-[8px] tracking-[0.16em] text-slate-600">BAB {chapterIndex + 1} / 7</p>
             <h3 className="mt-2 text-[18px] font-medium text-slate-100">{chapter.title}</h3>
             <div className="mt-5 space-y-4">
               {chapter.body.map((paragraph) => (

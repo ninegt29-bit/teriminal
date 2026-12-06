@@ -15,7 +15,9 @@ export type DashboardTab =
   | "MARKETS & MACRO"
   | "MARITIME INTEL"
   | "WHALE TRACKER"
-  | "NEWS TERMINAL";
+  | "NEWS TERMINAL"
+  | "ECONOMIC CALENDAR"
+  | "CRYPTO DERIVATIVES";
 
 const tabs: DashboardTab[] = [
   "GLOBE RADAR",
@@ -23,6 +25,8 @@ const tabs: DashboardTab[] = [
   "MARITIME INTEL",
   "WHALE TRACKER",
   "NEWS TERMINAL",
+  "ECONOMIC CALENDAR",
+  "CRYPTO DERIVATIVES",
 ];
 
 type Props = {
@@ -174,7 +178,7 @@ export default function HeaderBar({
         <div
           role="group"
           aria-label="Vessel category colors"
-          className="hidden shrink-0 grid-cols-2 gap-x-3 gap-y-1 px-2 font-mono text-[8px] tracking-[0.04em] text-slate-300 lg:grid"
+          className="hidden shrink-0 grid-cols-2 gap-x-3 gap-y-1 px-2 font-mono text-[8px] tracking-[0.04em] text-slate-300 xl:grid"
         >
           {[
             ["#F97316", "TANKER"],
@@ -213,7 +217,7 @@ export default function HeaderBar({
               UTC
             </span>
           </div>
-          <div className="hidden items-center gap-1.5 lg:flex" aria-label="Global market sessions">
+          <div className="hidden items-center gap-1.5 xl:flex" aria-label="Global market sessions">
             {sessions.map((session) => {
               const open = now
                 ? isSessionOpen(
@@ -263,7 +267,7 @@ export default function HeaderBar({
         </div>
       </div>
 
-      <nav className="header-tabs flex h-8 w-full items-center justify-start gap-1 overflow-x-auto border-t border-[#1F1F1F] px-2 sm:justify-center">
+      <nav className="header-tabs flex h-8 w-full items-center justify-start gap-1 overflow-x-auto border-t border-[#1F1F1F] px-2">
         {tabs.map((tab) => {
           const active = activeTab === tab;
           return (
