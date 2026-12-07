@@ -49,6 +49,12 @@ const tierStyles: Record<WhaleTransaction["sizeTier"], string> = {
   MEGALODON: "border-rose-400/30 text-rose-200",
 };
 
+const flowStyles: Record<WhaleTransaction["flowType"], string> = {
+  "EXCHANGE INFLOW": "bg-red-500/20 text-red-400",
+  "COLD OUTFLOW": "bg-emerald-500/20 text-emerald-400",
+  "WHALE TRANSFER": "bg-cyan-500/15 text-cyan-300",
+};
+
 export default function WhaleTrackerView({
   transactions,
   wallets,
@@ -227,7 +233,9 @@ export default function WhaleTrackerView({
                     </span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-mono text-[7px] text-slate-600">{transaction.flowType}{" // "}{transaction.asset}</span>
+                    <span className={`px-1.5 py-0.5 font-mono text-[7px] ${flowStyles[transaction.flowType]}`}>
+                      {transaction.assetLabel}
+                    </span>
                     <button
                       type="button"
                       onClick={() => void copyTransactionBrief(transaction)}
@@ -258,7 +266,7 @@ export default function WhaleTrackerView({
             )}
           </div>
           <p className="border-t border-[#1F1F1F] px-3 py-2 font-mono text-[7px] leading-relaxed text-slate-600">
-            SOURCE: {source}. Values are estimated from aggregated transaction outputs and BTC/USD spot; wallet ownership and exchange flow are not inferred.
+            SOURCE: {source}. USD values use aggregated outputs and BTC/USD spot. Exchange-flow labels only match the small configured public-address set; untagged transactions remain WHALE TRANSFER.
           </p>
         </section>
       </div>

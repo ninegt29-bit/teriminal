@@ -19,6 +19,7 @@ import MapViewport from "@/components/map/MapViewport";
 import {
   getLiveFlights,
   getCountryProfileLive,
+  getDigitrafficVessels,
   getMaritimeSnapshot,
   getMarketQuotes,
   getNewsFeed,
@@ -90,6 +91,9 @@ export default function Home() {
   const [whaleNotice, setWhaleNotice] = useState<string>();
   const [chokepointData, setChokepointData] = useState<Chokepoint[]>(chokepoints);
   const [vessels, setVessels] = useState<VesselTelemetry[]>([]);
+  const [digitrafficVessels, setDigitrafficVessels] = useState<VesselTelemetry[]>([]);
+  const [digitrafficLive, setDigitrafficLive] = useState(false);
+  const [digitrafficNotice, setDigitrafficNotice] = useState("Waiting for Digitraffic AIS.");
   const [maritimeLive, setMaritimeLive] = useState(false);
   const [maritimeNotice, setMaritimeNotice] = useState("Waiting for live AISStream positions.");
   const [maritimeNews, setMaritimeNews] = useState<NewsItem[]>([]);
@@ -114,6 +118,16 @@ export default function Home() {
   );
   const selectedChokepointName = selectedChokepoint?.name;
   const airTrafficEnabled = activeLayers.includes("Air Traffic");
+  const mapVessels = useMemo(
+    () => {
+      const observedMmsi = new Set(vessels.map((vessel) => vessel.id));
+      const regionalVessels = digitrafficVessels.filter((vessel) =>
+        !observedMmsi.has(vessel.id.replace(/^DIGITRAFFIC-/, "")),
+      );
+      return [...vessels, ...regionalVessels];
+    },
+    [digitrafficVessels, vessels],
+  );
 
   const refreshGlobalNews = useCallback(async () => {
     if (globalNewsRefreshRequest.current) return;
@@ -361,6 +375,38 @@ export default function Home() {
       controller?.abort();
     };
   }, [mode]);
+
+  useEffect(() => {
+    if (activeTab !== "GLOBE RADAR" && activeTab !== "MARITIME INTEL") return;
+    let active = true;
+    let controller: AbortController | null = null;
+    const refresh = async () => {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      try {
+        const data = await getDigitrafficVessels(request.signal);
+        if (!active) return;
+        setDigitrafficVessels(data.vessels);
+        setDigitrafficLive(data.live);
+        setDigitrafficNotice(data.notice ?? "");
+      } catch (error) {
+        if (!active || request.signal.aborted) return;
+        setDigitrafficVessels([]);
+        setDigitrafficLive(false);
+        setDigitrafficNotice(
+          error instanceof Error ? error.message : "Digitraffic AIS is unavailable.",
+        );
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 120_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      controller?.abort();
+    };
+  }, [activeTab]);
 
   useEffect(() => {
     if (!airTrafficEnabled) {
@@ -618,7 +664,7 @@ export default function Home() {
         flyToRequest={flyToRequest}
         onCursorMove={(latitude, longitude) => setCursor({ latitude, longitude })}
         activeLayers={activeLayers}
-        vessels={vessels}
+        vessels={mapVessels}
         flights={
           flightLive || flightStale || flightSimulated ? flights : []
         }
@@ -726,6 +772,9 @@ export default function Home() {
           news={maritimeNews}
           newsLive={maritimeNewsLive}
           newsNotice={maritimeNewsNotice}
+          regionalAisCount={digitrafficVessels.length}
+          regionalAisLive={digitrafficLive}
+          regionalAisNotice={digitrafficNotice}
           onSelect={(id) => {
             handleChokepointSelect(id);
             const point = chokepointData.find((entry) => entry.id === id);
@@ -783,6 +832,9 @@ export default function Home() {
             news={maritimeNews}
             newsLive={maritimeNewsLive}
             newsNotice={maritimeNewsNotice}
+            regionalAisCount={digitrafficVessels.length}
+            regionalAisLive={digitrafficLive}
+            regionalAisNotice={digitrafficNotice}
             onSelect={(id) => {
               const point = chokepointData.find((entry) => entry.id === id);
               setSelectedChokepointId(id);

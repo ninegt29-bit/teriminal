@@ -75,7 +75,9 @@ export type WhaleTransaction = {
   asset: "BTC";
   amountBtc: number;
   usdValue: number;
-  flowType: "WHALE TRANSFER";
+  flowType: "EXCHANGE INFLOW" | "COLD OUTFLOW" | "WHALE TRANSFER";
+  flowDirection: "INBOUND" | "OUTBOUND" | "PEER_TO_PEER";
+  assetLabel: "EXCHANGE INFLOW // BTC" | "COLD OUTFLOW // BTC" | "WHALE TRANSFER // BTC";
   timestamp: number;
   sizeTier: "WHALE" | "MEGA WHALE" | "MEGALODON";
 };
@@ -194,10 +196,13 @@ export type MarketsResponse = {
 };
 
 export type DerivativesContract = {
-  symbol: "BTCUSDT" | "ETHUSDT";
+  symbol: string;
   fundingRate: number | null;
   openInterest: number | null;
   nextFundingTime: number | null;
+  volume24hUsd?: number | null;
+  lastPriceUsd?: number | null;
+  basisPercent?: number | null;
 };
 
 export type DerivativesMover = {
@@ -237,6 +242,7 @@ export type CentralBankRate = {
   institution: string;
   region: string;
   ratePercent: number | null;
+  displayRate?: string;
   observationDate: string | null;
   series: string;
   kind: "POLICY RATE" | "TREASURY YIELD";
@@ -266,6 +272,14 @@ export type MaritimeResponse = {
   liveAisConnected: boolean;
   coverageStartedAt?: string;
   notice: string;
+  updatedAt: string;
+};
+
+export type VesselsResponse = {
+  vessels: VesselTelemetry[];
+  source: string;
+  live: boolean;
+  notice?: string;
   updatedAt: string;
 };
 

@@ -12,6 +12,9 @@ type Props = {
   news: NewsItem[];
   newsLive: boolean;
   newsNotice?: string;
+  regionalAisCount: number;
+  regionalAisLive: boolean;
+  regionalAisNotice?: string;
   onSelect: (id: string) => void;
   onClose: () => void;
   layout?: "drawer" | "dashboard";
@@ -41,6 +44,9 @@ export default function MaritimeDrawer({
   news,
   newsLive,
   newsNotice,
+  regionalAisCount,
+  regionalAisLive,
+  regionalAisNotice,
   onSelect,
   onClose,
   layout = "drawer",
@@ -250,6 +256,13 @@ export default function MaritimeDrawer({
           {live ? "LIVE AIS TARGETS" : "MODELED TRAFFIC TARGETS"}{" "}
           <span className="text-slate-700">{"//"}</span> {vesselCount} IN GEOFENCE
         </div>
+        <div className={`mt-1 font-mono text-[7px] ${regionalAisLive ? "text-emerald-300" : "text-slate-600"}`}>
+          DIGITRAFFIC / FINNISH WATERS{" "}
+          <span className="text-slate-700">{"//"}</span> {regionalAisCount} {regionalAisLive ? "LIVE" : "UNAVAILABLE"}
+        </div>
+        {regionalAisNotice && (
+          <p className="mt-1 text-[7px] leading-relaxed text-slate-600">{regionalAisNotice}</p>
+        )}
         <p className="mt-1.5 text-[8px] leading-relaxed text-amber-200/70">
           {live
             ? notice

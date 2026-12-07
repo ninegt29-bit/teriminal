@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, RefreshCw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowDownRight, ArrowUpRight, RefreshCw, Search } from "lucide-react";
 import { getCryptoDerivatives } from "@/services/clientFeeds";
 import type { DerivativesResponse } from "@/types/intelligence";
 
@@ -42,6 +42,11 @@ function formatFunding(value: number | null) {
   return `${value > 0 ? "+" : ""}${value.toFixed(4)}%`;
 }
 
+function formatBasis(value: number | null | undefined) {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  return `${value > 0 ? "+" : ""}${value.toFixed(4)}%`;
+}
+
 function formatNextFunding(timestamp: number | null) {
   if (timestamp === null || !Number.isFinite(timestamp) || timestamp <= 0) return "—";
   return new Intl.DateTimeFormat("en-GB", {
@@ -56,6 +61,14 @@ export default function CryptoDerivativesView() {
   const [data, setData] = useState<DerivativesResponse>(emptyData);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [coinFilter, setCoinFilter] = useState("");
+
+  const visibleContracts = useMemo(() => {
+    const query = coinFilter.trim().toUpperCase();
+    return data.contracts
+      .filter((contract) => !query || contract.symbol.includes(query))
+      .sort((left, right) => (right.volume24hUsd ?? 0) - (left.volume24hUsd ?? 0));
+  }, [coinFilter, data.contracts]);
 
   useEffect(() => {
     let active = true;
@@ -138,38 +151,67 @@ export default function CryptoDerivativesView() {
               <p className="font-mono text-[8px] tracking-[0.14em] text-sky-300">OKX // USDT PERPETUAL SWAPS</p>
               <h2 className="mt-1 text-[12px] font-medium text-slate-100">FUNDING RATE &amp; OPEN INTEREST</h2>
             </header>
-            <div className="custom-scrollbar overflow-x-auto">
+            <div className="border-b border-[#1F1F1F] px-3 py-2">
+              <label className="flex items-center gap-2 border border-[#1F1F1F] bg-black px-2 py-1.5">
+                <Search size={11} className="shrink-0 text-slate-600" />
+                <input
+                  type="search"
+                  value={coinFilter}
+                  onChange={(event) => setCoinFilter(event.target.value)}
+                  placeholder="Filter coin..."
+                  aria-label="Filter perpetual contracts by coin"
+                  className="w-full bg-transparent font-mono text-[8px] text-slate-200 outline-none placeholder:text-slate-600"
+                />
+              </label>
+            </div>
+            <div className="custom-scrollbar max-h-[560px] overflow-y-auto overflow-x-auto">
               <div className="min-w-[430px]">
-                <div className="grid grid-cols-[minmax(90px,1fr)_100px_120px_100px] gap-2 border-b border-[#1F1F1F] px-3 py-2 font-mono text-[7px] tracking-[0.08em] text-slate-600">
-                  <span>CONTRACT</span><span className="text-right">FUNDING</span><span className="text-right">OPEN INTEREST</span><span className="text-right">NEXT UTC</span>
+                <div className="grid grid-cols-[minmax(90px,1fr)_84px_90px_95px_100px] gap-2 border-b border-[#1F1F1F] px-3 py-2 font-mono text-[7px] tracking-[0.08em] text-slate-600">
+                  <span>CONTRACT</span><span className="text-right">FUNDING / BASIS</span><span className="text-right">OPEN INTEREST</span><span className="text-right">24H VOLUME</span><span className="text-right">NEXT UTC</span>
                 </div>
-                {(["BTCUSDT", "ETHUSDT"] as const).map((symbol) => {
-                  const contract = data.contracts.find((item) => item.symbol === symbol);
-                  const fundingRate = contract?.fundingRate ?? null;
+                {visibleContracts.map((contract) => {
+                  const fundingRate = contract.fundingRate;
                   return (
-                    <div key={symbol} className="grid grid-cols-[minmax(90px,1fr)_100px_120px_100px] items-center gap-2 border-b border-[#1F1F1F]/70 px-3 py-4 last:border-0">
+                    <div key={contract.symbol} className="grid grid-cols-[minmax(90px,1fr)_84px_90px_95px_100px] items-center gap-2 border-b border-[#1F1F1F]/70 px-3 py-3 last:border-0">
                       <div>
-                        <p className="font-mono text-[10px] text-slate-200">{symbol}</p>
-                        <p className="mt-1 font-mono text-[7px] text-slate-600">OPEN INTEREST</p>
+                        <p className="font-mono text-[10px] text-slate-200">{contract.symbol.replace(/USDT$/, "-USDT-SWAP")}</p>
+                        <p className="mt-1 font-mono text-[7px] text-slate-600">{contract.lastPriceUsd ? formatCompactUsd(contract.lastPriceUsd) : "USDT PERPETUAL"}</p>
                       </div>
-                      <span className={`text-right font-mono text-[9px] tabular-nums ${
-                        fundingRate === null ? "text-slate-500" : fundingRate > 0 ? "text-emerald-300" : fundingRate < 0 ? "text-rose-300" : "text-slate-300"
-                      }`}>
-                        {formatFunding(fundingRate)}
-                      </span>
+                      <div className="text-right">
+                        <span className={`font-mono text-[9px] tabular-nums ${
+                          fundingRate === null
+                            ? contract.basisPercent === null || contract.basisPercent === undefined ? "text-slate-500" : "text-sky-300"
+                            : fundingRate > 0 ? "text-emerald-300" : fundingRate < 0 ? "text-rose-300" : "text-slate-300"
+                        }`}>
+                          {fundingRate === null ? formatBasis(contract.basisPercent) : formatFunding(fundingRate)}
+                        </span>
+                        <span className="block font-mono text-[6px] text-slate-600">
+                          {fundingRate === null
+                            ? contract.basisPercent === null || contract.basisPercent === undefined ? "NO DATA" : "BASIS EST."
+                            : "FUNDING"}
+                        </span>
+                      </div>
                       <span className="text-right font-mono text-[9px] tabular-nums text-slate-200">
-                        {formatOpenInterest(contract?.openInterest ?? null)}
+                        {formatOpenInterest(contract.openInterest)}
+                      </span>
+                      <span className="text-right font-mono text-[8px] tabular-nums text-slate-300">
+                        {formatCompactUsd(contract.volume24hUsd ?? null)}
                       </span>
                       <span className="text-right font-mono text-[8px] tabular-nums text-slate-500">
-                        {formatNextFunding(contract?.nextFundingTime ?? null)}
+                        {formatNextFunding(contract.nextFundingTime)}
                       </span>
                     </div>
                   );
                 })}
+                {visibleContracts.length === 0 && (
+                  <p className="px-3 py-6 text-center font-mono text-[8px] text-slate-600">
+                    {data.contracts.length === 0 ? "PERPETUAL TICKERS UNAVAILABLE" : "NO CONTRACTS MATCH THIS FILTER"}
+                  </p>
+                )}
               </div>
             </div>
             <p className="border-t border-[#1F1F1F] px-3 py-2 font-mono text-[7px] leading-relaxed text-slate-600">
-              Funding is shown as a percentage per funding interval. Open interest uses OKX-reported swap contract units; provider limits may leave individual fields unavailable.
+              Live funding is requested for the 15 highest-turnover swaps. Remaining rows show the mark-to-index basis estimate where available; basis is not a funding-rate forecast. Open interest uses OKX-reported swap contract units.
             </p>
           </section>
 

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { BookOpen, X } from "lucide-react";
 
-const chapters = [
+const GUIDE_SECTIONS = [
   {
     title: "Globe 3D & Profil Negara",
     body: [
@@ -17,7 +17,7 @@ const chapters = [
     body: [
       "Tab MARITIME INTEL menampilkan lima koridor strategis: Malaka, Hormuz, Suez, Bab el-Mandeb, dan Panama. Tombol pill di bagian atas drawer mengganti koridor terpilih serta memusatkan peta.",
       "Warna kapal: oranye = crude tanker, cyan = container, hijau = LNG carrier, dan kuning = bulk carrier. Pesawat ditampilkan dengan simbol/warna berbeda.",
-      "Ketersediaan posisi AIS dan statistik koridor bergantung pada cakupan sumber. Perhatikan label live, modeled, dan catatan sumber sebelum menarik kesimpulan.",
+      "Digitraffic menyediakan posisi AIS terpisah untuk perairan Finlandia; data tersebut tidak menambah hitungan lima koridor strategis. Ketersediaan statistik koridor bergantung pada sumber AIS khususnya.",
     ],
   },
   {
@@ -35,13 +35,13 @@ const chapters = [
     body: [
       "ECONOMIC CALENDAR mengelompokkan rilis makro AS, Indonesia, dan China serta menyediakan filter dampak dan kawasan. Waktu ditampilkan dalam UTC dan WIB bila jadwal tersedia.",
       "Kolom previous dan forecast hanya diisi ketika ada sumber data yang tersedia. Jadwal indikatif perlu diverifikasi terhadap kalender resmi bank sentral atau lembaga statistik sebelum digunakan.",
-      "Panel suku bunga kebijakan menyajikan nilai dan arah kebijakan hanya jika data dapat diverifikasi. Ketiadaan angka ditandai secara eksplisit, bukan diganti dengan perkiraan.",
+      "Panel menampilkan yield Treasury dari chart Yahoo Finance serta snapshot suku bunga acuan yang diberi label referensi. Snapshot bukan data live; verifikasi ke bank sentral sebelum digunakan.",
     ],
   },
   {
     title: "Crypto Derivatives & Funding Rate",
     body: [
-      "CRYPTO DERIVATIVES merangkum kapitalisasi pasar crypto global dan dominasi Bitcoin dari CoinGecko, serta funding rate perpetual dan open interest BTCUSDT/ETHUSDT dari Binance Futures.",
+      "CRYPTO DERIVATIVES merangkum kapitalisasi pasar dan dominasi Bitcoin dari CoinGecko, serta kontrak perpetual OKX berdasarkan volume 24 jam. Funding live tersedia untuk 15 kontrak teratas; baris lain dapat menampilkan estimasi basis mark-to-index yang bukan ramalan funding.",
       "Funding rate positif/negatif menunjukkan pembayaran periodik antar posisi long dan short; angka tersebut bukan sinyal mandiri untuk membuka posisi. Open interest adalah kontrak terbuka, bukan volume transaksi.",
       "Top Movers membandingkan perubahan 24 jam aset yang dikembalikan provider. Rate limit atau data parsial ditandai melalui status feed dan tidak diisi dengan angka simulasi.",
     ],
@@ -51,7 +51,7 @@ const chapters = [
     body: [
       "WHALE TRACKER mengamati transaksi Bitcoin publik yang nilai estimasinya melampaui $500.000. Klasifikasi: WHALE mulai $500K, MEGA WHALE mulai $5M, dan MEGALODON mulai $25M.",
       "Filter ukuran menyaring transaksi pada tape. Nilai USD merupakan estimasi dari jumlah output dan harga BTC/USD saat data diproses.",
-      "Transaksi publik tidak mengungkap pemilik atau arah aliran dana dengan sendirinya. Label watchlist dan alamat wallet belum tentu membuktikan kepemilikan institusi atau saldo cold storage.",
+      "Label exchange hanya dipasang bila alamat input/output cocok dengan alamat publik yang dikonfigurasi. Identifikasi alamat terbatas dan tidak membuktikan pemilik atau maksud transaksi.",
     ],
   },
   {
@@ -64,9 +64,20 @@ const chapters = [
   },
 ];
 
+const RELEASE_CHANGELOG = {
+  version: "v1.1",
+  title: "WHAT'S NEW",
+  items: [
+    "Daftar 50 kontrak perpetual USDT teratas berdasarkan volume OKX, dengan filter koin dan estimasi basis terpisah dari funding.",
+    "Yield Treasury dari Yahoo Finance dan panel suku bunga acuan dengan label sumber yang jelas.",
+    "Klasifikasi arus whale berdasarkan alamat exchange publik yang dikonfigurasi.",
+    "Overlay AIS Digitraffic untuk perairan Finlandia, terpisah dari hitungan koridor strategis.",
+  ],
+};
+
 export default function GuideBookModal({ onClose }: { onClose: () => void }) {
   const [chapterIndex, setChapterIndex] = useState(0);
-  const chapter = chapters[chapterIndex];
+  const chapter = GUIDE_SECTIONS[chapterIndex];
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -93,7 +104,7 @@ export default function GuideBookModal({ onClose }: { onClose: () => void }) {
           <div className="flex items-center gap-2">
             <BookOpen size={15} className="text-sky-300" />
             <div>
-              <p className="font-mono text-[8px] tracking-[0.16em] text-sky-300">AETHER TERMINAL // FIELD GUIDE</p>
+              <p className="font-mono text-[8px] tracking-[0.16em] text-sky-300">AETHER TERMINAL // FIELD GUIDE {RELEASE_CHANGELOG.version}</p>
               <h2 id="guide-book-title" className="mt-1 text-[14px] font-medium text-slate-100">PANDUAN PENGGUNA</h2>
             </div>
           </div>
@@ -104,7 +115,7 @@ export default function GuideBookModal({ onClose }: { onClose: () => void }) {
 
         <div className="grid min-h-0 flex-1 md:grid-cols-[210px_minmax(0,1fr)]">
           <nav aria-label="Bab panduan" className="custom-scrollbar flex gap-1 overflow-x-auto border-b border-neutral-800 p-2 md:flex-col md:overflow-y-auto md:border-b-0 md:border-r md:p-3">
-            {chapters.map((item, index) => (
+            {GUIDE_SECTIONS.map((item, index) => (
               <button
                 key={item.title}
                 type="button"
@@ -123,7 +134,19 @@ export default function GuideBookModal({ onClose }: { onClose: () => void }) {
           </nav>
 
           <article className="custom-scrollbar min-h-0 overflow-y-auto px-4 py-5 sm:px-7 sm:py-7">
-            <p className="font-mono text-[8px] tracking-[0.16em] text-slate-600">BAB {chapterIndex + 1} / 7</p>
+            <section aria-label="What's new in version 1.1" className="mb-5 border border-sky-400/20 bg-[#050505] p-3">
+              <p className="font-mono text-[8px] tracking-[0.14em] text-sky-300">
+                {RELEASE_CHANGELOG.title} ({RELEASE_CHANGELOG.version})
+              </p>
+              <ul className="mt-2 space-y-1.5">
+                {RELEASE_CHANGELOG.items.map((item) => (
+                  <li key={item} className="text-[10px] leading-relaxed text-slate-400">· {item}</li>
+                ))}
+              </ul>
+            </section>
+            <p className="font-mono text-[8px] tracking-[0.16em] text-slate-600">
+              BAB {chapterIndex + 1} / {GUIDE_SECTIONS.length}
+            </p>
             <h3 className="mt-2 text-[18px] font-medium text-slate-100">{chapter.title}</h3>
             <div className="mt-5 space-y-4">
               {chapter.body.map((paragraph) => (
@@ -136,7 +159,7 @@ export default function GuideBookModal({ onClose }: { onClose: () => void }) {
               <button type="button" disabled={chapterIndex === 0} onClick={() => setChapterIndex((index) => Math.max(0, index - 1))} className="border border-neutral-800 px-3 py-2 font-mono text-[8px] text-slate-400 disabled:opacity-30">
                 BAB SEBELUMNYA
               </button>
-              <button type="button" disabled={chapterIndex === chapters.length - 1} onClick={() => setChapterIndex((index) => Math.min(chapters.length - 1, index + 1))} className="border border-sky-400/25 px-3 py-2 font-mono text-[8px] text-sky-200 disabled:opacity-30">
+              <button type="button" disabled={chapterIndex === GUIDE_SECTIONS.length - 1} onClick={() => setChapterIndex((index) => Math.min(GUIDE_SECTIONS.length - 1, index + 1))} className="border border-sky-400/25 px-3 py-2 font-mono text-[8px] text-sky-200 disabled:opacity-30">
                 BAB BERIKUTNYA
               </button>
             </div>

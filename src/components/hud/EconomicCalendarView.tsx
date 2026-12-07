@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getEconomicCalendar } from "@/services/clientFeeds";
+import { referenceCentralBankRates } from "@/services/economicCalendar";
 import type {
   CentralBankRate,
   EconomicCalendarEvent,
@@ -13,8 +14,8 @@ type CalendarFilter = "ALL" | "HIGH IMPACT" | "USD" | "ASIA/IDR";
 const filters: CalendarFilter[] = ["ALL", "HIGH IMPACT", "USD", "ASIA/IDR"];
 const initialData: EconomicCalendarResponse = {
   events: [],
-  rates: [],
-  source: "FOREXFACTORY PUBLIC CALENDAR / FRED CSV",
+  rates: referenceCentralBankRates,
+  source: "FOREXFACTORY / YAHOO FINANCE",
   live: false,
   updatedAt: "",
 };
@@ -39,7 +40,7 @@ function eventRegion(event: EconomicCalendarEvent): "USD" | "ASIA/IDR" | "OTHER"
 function policyStance(rate: CentralBankRate): string {
   if (rate.ratePercent === null) return "UNAVAILABLE";
   if (rate.kind === "TREASURY YIELD") return "MARKET YIELD";
-  return "LIVE RATE";
+  return rate.series === "REFERENCE SNAPSHOT" ? "REFERENCE SNAPSHOT" : "POLICY RATE";
 }
 
 function formatRate(rate: number | null) {
@@ -101,7 +102,7 @@ export default function EconomicCalendarView() {
                 {loading
                   ? "CONNECTING..."
                   : data.live
-                    ? "LIVE // FOREXFACTORY & FRED"
+                    ? "LIVE // FOREXFACTORY & YAHOO FINANCE"
                     : data.events.length > 0 || data.rates.length > 0
                       ? "PARTIAL LIVE DATA"
                       : "LIVE DATA UNAVAILABLE"}
@@ -176,9 +177,9 @@ export default function EconomicCalendarView() {
         <aside className="col-span-12 min-w-0 border border-[#1F1F1F] lg:col-span-4">
           <header className="border-b border-[#1F1F1F] bg-[#050505] px-3 py-3">
             <p className="font-mono text-[8px] tracking-[0.15em] text-violet-300">
-              {data.live ? "LIVE" : data.rates.length > 0 ? "PARTIAL" : "OFFLINE"}
+              {data.live ? "LIVE" : data.rates.length > 0 ? "REFERENCE / PARTIAL" : "OFFLINE"}
               {" // "}
-              FRED &amp; FOREXFACTORY
+              YAHOO FINANCE &amp; POLICY REFERENCE
             </p>
             <h2 className="mt-1 text-[13px] font-medium text-slate-100">CENTRAL BANK &amp; RATE SERIES</h2>
           </header>
@@ -193,18 +194,18 @@ export default function EconomicCalendarView() {
                 </div>
                 <div className="text-right">
                   <p className={`font-mono text-[10px] tabular-nums ${item.ratePercent === null ? "text-slate-500" : "text-emerald-300"}`}>
-                    {formatRate(item.ratePercent)}
+                    {item.displayRate ?? formatRate(item.ratePercent)}
                   </p>
                   <span className="font-mono text-[6px] text-slate-500">{policyStance(item)}</span>
                 </div>
               </div>
             ))}
             {data.rates.length === 0 && (
-              <p className="px-3 py-6 font-mono text-[8px] text-slate-500">FRED RATE SERIES UNAVAILABLE.</p>
+              <p className="px-3 py-6 font-mono text-[8px] text-slate-500">CENTRAL BANK RATE REFERENCE UNAVAILABLE.</p>
             )}
           </div>
           <p className="border-t border-[#1F1F1F] px-3 py-2 font-mono text-[7px] leading-relaxed text-slate-600">
-            FRED observations may have publication lag. DFF is the effective federal funds rate; DGS10 is the 10-year Treasury market yield.
+            Yield series use Yahoo Finance chart observations. Policy-rate values are the explicitly labeled supplied reference snapshot and should be verified before use.
           </p>
         </aside>
       </div>

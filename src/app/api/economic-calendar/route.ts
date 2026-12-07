@@ -4,46 +4,17 @@ import type {
   EconomicCalendarEvent,
   EconomicCalendarResponse,
 } from "@/types/intelligence";
+import { referenceCentralBankRates } from "@/services/economicCalendar";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-type FredSeriesConfig = Pick<
-  CentralBankRate,
-  "id" | "institution" | "region" | "series" | "kind"
->;
-
 const currencies = new Set(["USD", "EUR", "GBP", "JPY", "CNY", "AUD"]);
-const fredSeries: FredSeriesConfig[] = [
-  {
-    id: "fed-funds",
-    institution: "Federal Reserve",
-    region: "UNITED STATES",
-    series: "DFF",
-    kind: "POLICY RATE",
-  },
-  {
-    id: "ecb-deposit",
-    institution: "European Central Bank",
-    region: "EURO AREA",
-    series: "ECBDFR",
-    kind: "POLICY RATE",
-  },
-  {
-    id: "boj-discount",
-    institution: "Bank of Japan",
-    region: "JAPAN",
-    series: "INTDSRJPM193N",
-    kind: "POLICY RATE",
-  },
-  {
-    id: "us-10y",
-    institution: "US Treasury 10Y",
-    region: "UNITED STATES",
-    series: "DGS10",
-    kind: "TREASURY YIELD",
-  },
-];
+const yahooSeries = [
+  { id: "us-13w", institution: "US 13-Week T-Bill", region: "UNITED STATES", symbol: "^IRX", divisor: 1 },
+  { id: "us-10y", institution: "US 10-Year Treasury Yield", region: "UNITED STATES", symbol: "^TNX", divisor: 10 },
+  { id: "us-30y", institution: "US 30-Year Treasury Yield", region: "UNITED STATES", symbol: "^TYX", divisor: 10 },
+] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -116,38 +87,50 @@ async function loadForexFactoryEvents(): Promise<EconomicCalendarEvent[]> {
     .sort((left, right) => left.timestamp - right.timestamp);
 }
 
-function latestFredRate(config: FredSeriesConfig, csv: string): CentralBankRate {
-  const rows = csv.trim().split(/\r?\n/).slice(1).reverse();
-  for (const row of rows) {
-    const [date, rawValue] = row.split(",");
-    const ratePercent = Number(rawValue?.trim());
-    if (
-      date &&
-      /^\d{4}-\d{2}-\d{2}$/.test(date.trim()) &&
-      rawValue?.trim() !== "." &&
-      Number.isFinite(ratePercent)
-    ) {
-      return {
-        ...config,
-        ratePercent,
-        observationDate: date.trim(),
-      };
-    }
-  }
-  throw new Error(`FRED series ${config.series} contains no valid observations.`);
-}
-
-async function loadFredRate(config: FredSeriesConfig): Promise<CentralBankRate> {
+async function loadYahooYield(config: (typeof yahooSeries)[number]): Promise<CentralBankRate> {
   const response = await fetchProvider(
-    `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(config.series)}`,
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(config.symbol)}?range=5d&interval=1d`,
   );
-  return latestFredRate(config, await response.text());
+  const payload: unknown = await response.json();
+  if (!isRecord(payload) || !isRecord(payload.chart) || !Array.isArray(payload.chart.result)) {
+    throw new Error(`Yahoo Finance returned an invalid ${config.symbol} chart.`);
+  }
+  const chart = payload.chart.result[0];
+  if (!isRecord(chart)) throw new Error(`Yahoo Finance has no ${config.symbol} observations.`);
+  const meta = isRecord(chart.meta) ? chart.meta : {};
+  const quote = isRecord(chart.indicators) && Array.isArray(chart.indicators.quote)
+    ? chart.indicators.quote[0]
+    : null;
+  const closes = isRecord(quote) && Array.isArray(quote.close) ? quote.close : [];
+  const lastClose = [...closes].reverse().find((value) =>
+    typeof value === "number" && Number.isFinite(value),
+  );
+  const rawValue = typeof meta.regularMarketPrice === "number"
+    ? meta.regularMarketPrice
+    : lastClose;
+  if (typeof rawValue !== "number" || !Number.isFinite(rawValue)) {
+    throw new Error(`Yahoo Finance has no valid ${config.symbol} yield.`);
+  }
+  const ratePercent = rawValue / config.divisor;
+  const timestamp = typeof meta.regularMarketTime === "number"
+    ? meta.regularMarketTime * 1000
+    : Date.now();
+  return {
+    id: config.id,
+    institution: config.institution,
+    region: config.region,
+    series: config.symbol,
+    kind: "TREASURY YIELD",
+    ratePercent,
+    displayRate: `${ratePercent.toFixed(2)}%`,
+    observationDate: new Date(timestamp).toISOString().slice(0, 10),
+  };
 }
 
 export async function GET() {
-  const [calendarResult, rateResults] = await Promise.all([
+  const [calendarResult, yieldResults] = await Promise.all([
     Promise.allSettled([loadForexFactoryEvents()]).then((results) => results[0]),
-    Promise.allSettled(fredSeries.map(loadFredRate)),
+    Promise.allSettled(yahooSeries.map(loadYahooYield)),
   ]);
   const notices: string[] = [];
   const events = calendarResult.status === "fulfilled" ? calendarResult.value : [];
@@ -157,25 +140,27 @@ export async function GET() {
       : "Forex Factory calendar is unavailable.");
   }
 
-  const rates: CentralBankRate[] = [];
-  for (let index = 0; index < rateResults.length; index += 1) {
-    const result = rateResults[index];
+  const rates = [...referenceCentralBankRates];
+  for (let index = 0; index < yieldResults.length; index += 1) {
+    const result = yieldResults[index];
     if (result.status === "fulfilled") {
       rates.push(result.value);
     } else {
-      const series = fredSeries[index];
       notices.push(result.reason instanceof Error
-        ? `FRED ${series.series}: ${result.reason.message}`
-        : `FRED ${series.series} is unavailable.`);
+        ? `Yahoo Finance ${yahooSeries[index].symbol}: ${result.reason.message}`
+        : `Yahoo Finance ${yahooSeries[index].symbol} is unavailable.`);
     }
   }
 
   const result: EconomicCalendarResponse = {
     events,
     rates,
-    source: "FOREXFACTORY PUBLIC CALENDAR / FRED CSV",
-    live: calendarResult.status === "fulfilled" && rates.length === fredSeries.length,
-    notice: notices.length > 0 ? notices.join(" ") : undefined,
+    source: "FOREXFACTORY PUBLIC CALENDAR / YAHOO FINANCE CHART / POLICY-RATE REFERENCE SNAPSHOT",
+    live: calendarResult.status === "fulfilled" && yieldResults.every((item) => item.status === "fulfilled"),
+    notice: [
+      ...notices,
+      "Central-bank policy rates are the supplied reference snapshot, not live API observations.",
+    ].join(" "),
     updatedAt: new Date().toISOString(),
   };
   return NextResponse.json(result, {

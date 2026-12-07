@@ -13,10 +13,10 @@ type CachedDerivatives = {
   cachedAt: number;
 };
 
-type ContractResult = {
-  contract: DerivativesContract;
-  live: boolean;
-  errors: string[];
+type OkxTicker = {
+  instId: string;
+  last: number;
+  volume24hUsd: number;
 };
 
 const cacheRoot = globalThis as typeof globalThis & {
@@ -100,61 +100,136 @@ async function loadTopMovers(): Promise<{ gainers: DerivativesMover[]; losers: D
   };
 }
 
-async function loadContract(symbol: DerivativesContract["symbol"]): Promise<ContractResult> {
-  const instrument = symbol === "BTCUSDT" ? "BTC-USDT-SWAP" : "ETH-USDT-SWAP";
-  const [fundingResult, interestResult] = await Promise.allSettled([
-    fetchJson(`https://www.okx.com/api/v5/public/funding-rate?instId=${instrument}`),
-    fetchJson(`https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId=${instrument}`),
-  ]);
-  const errors: string[] = [];
-  let fundingRate: number | null = null;
-  let nextFundingTime: number | null = null;
-  let openInterest: number | null = null;
-  let fundingLive = false;
-  let interestLive = false;
+function parseOkxRows(value: unknown): Record<string, unknown>[] {
+  if (!isRecord(value) || value.code !== "0" || !Array.isArray(value.data)) {
+    return [];
+  }
+  return value.data.filter(isRecord);
+}
 
-  if (fundingResult.status === "fulfilled") {
-    if (
-      isRecord(fundingResult.value) &&
-      fundingResult.value.code === "0" &&
-      Array.isArray(fundingResult.value.data) &&
-      isRecord(fundingResult.value.data[0])
-    ) {
-      const payload = fundingResult.value.data[0];
-      const rate = numericValue(payload.fundingRate);
-      fundingRate = rate === null ? null : rate * 100;
-      nextFundingTime = numericValue(payload.nextFundingTime);
-      fundingLive = fundingRate !== null;
-    } else {
-      errors.push(`${symbol} funding response was invalid or rejected by OKX.`);
-    }
+function parseSwapSymbol(instrument: string): string | null {
+  const match = /^([A-Z0-9]+)-USDT-SWAP$/.exec(instrument);
+  return match ? `${match[1]}USDT` : null;
+}
+
+async function loadPerpetualContracts(previous: DerivativesContract[] = []) {
+  const errors: string[] = [];
+  let tickerRows: OkxTicker[] = [];
+  let openInterestRows: Record<string, unknown>[] = [];
+  let markPriceRows: Record<string, unknown>[] = [];
+  let indexPriceRows: Record<string, unknown>[] = [];
+
+  const [tickerResult, interestResult, markResult, indexResult] = await Promise.allSettled([
+    fetchJson("https://www.okx.com/api/v5/market/tickers?instType=SWAP"),
+    fetchJson("https://www.okx.com/api/v5/public/open-interest?instType=SWAP"),
+    fetchJson("https://www.okx.com/api/v5/public/mark-price?instType=SWAP"),
+    fetchJson("https://www.okx.com/api/v5/market/index-tickers?quoteCcy=USDT"),
+  ]);
+  if (tickerResult.status === "fulfilled") {
+    tickerRows = parseOkxRows(tickerResult.value).flatMap((row): OkxTicker[] => {
+      if (typeof row.instId !== "string" || !row.instId.endsWith("-USDT-SWAP")) return [];
+      const last = numericValue(row.last);
+      const baseVolume = numericValue(row.volCcy24h);
+      if (last === null || last <= 0) return [];
+      const volume24hUsd = baseVolume !== null ? baseVolume * last : 0;
+      return [{ instId: row.instId, last, volume24hUsd }];
+    }).sort((left, right) => right.volume24hUsd - left.volume24hUsd).slice(0, 50);
+    if (tickerRows.length === 0) errors.push("OKX returned no usable USDT perpetual tickers.");
   } else {
-    errors.push(fundingResult.reason instanceof Error
-      ? `${symbol} OKX funding: ${fundingResult.reason.message}`
-      : `${symbol} funding data is unavailable.`);
+    errors.push(tickerResult.reason instanceof Error
+      ? `OKX tickers: ${tickerResult.reason.message}`
+      : "OKX perpetual tickers are unavailable.");
   }
 
   if (interestResult.status === "fulfilled") {
-    if (
-      isRecord(interestResult.value) &&
-      interestResult.value.code === "0" &&
-      Array.isArray(interestResult.value.data) &&
-      isRecord(interestResult.value.data[0])
-    ) {
-      openInterest = numericValue(interestResult.value.data[0].oi);
-      interestLive = openInterest !== null;
-    } else {
-      errors.push(`${symbol} open-interest response was invalid or rejected by OKX.`);
-    }
+    openInterestRows = parseOkxRows(interestResult.value);
   } else {
     errors.push(interestResult.reason instanceof Error
-      ? `${symbol} OKX open interest: ${interestResult.reason.message}`
-      : `${symbol} open interest is unavailable.`);
+      ? `OKX open interest: ${interestResult.reason.message}`
+      : "OKX open interest data is unavailable.");
+  }
+  if (markResult.status === "fulfilled") {
+    markPriceRows = parseOkxRows(markResult.value);
+  } else {
+    errors.push(markResult.reason instanceof Error
+      ? `OKX mark prices: ${markResult.reason.message}`
+      : "OKX mark prices are unavailable.");
+  }
+  if (indexResult.status === "fulfilled") {
+    indexPriceRows = parseOkxRows(indexResult.value);
+  } else {
+    errors.push(indexResult.reason instanceof Error
+      ? `OKX index prices: ${indexResult.reason.message}`
+      : "OKX index prices are unavailable.");
   }
 
+  const topFunding = tickerRows.slice(0, 15);
+  const fundingResults = await Promise.allSettled(topFunding.map(async (ticker) => {
+    const payload = await fetchJson(
+      `https://www.okx.com/api/v5/public/funding-rate?instId=${encodeURIComponent(ticker.instId)}`,
+    );
+    const row = parseOkxRows(payload)[0];
+    return row ? {
+      rate: numericValue(row.fundingRate),
+      nextTime: numericValue(row.nextFundingTime),
+    } : null;
+  }));
+  const fundingByInstrument = new Map<string, { rate: number | null; nextTime: number | null }>();
+  fundingResults.forEach((result, index) => {
+    if (result.status === "fulfilled" && result.value) {
+      fundingByInstrument.set(topFunding[index].instId, result.value);
+    } else if (result.status === "rejected") {
+      errors.push(result.reason instanceof Error
+        ? `${topFunding[index].instId} funding: ${result.reason.message}`
+        : `${topFunding[index].instId} funding is unavailable.`);
+    }
+  });
+
+  const interestByInstrument = new Map<string, number>();
+  for (const row of openInterestRows) {
+    if (typeof row.instId !== "string") continue;
+    const interest = numericValue(row.oi);
+    if (interest !== null) interestByInstrument.set(row.instId, interest);
+  }
+  const markByInstrument = new Map<string, number>();
+  for (const row of markPriceRows) {
+    if (typeof row.instId !== "string") continue;
+    const markPrice = numericValue(row.markPx);
+    if (markPrice !== null && markPrice > 0) markByInstrument.set(row.instId, markPrice);
+  }
+  const indexByPair = new Map<string, number>();
+  for (const row of indexPriceRows) {
+    if (typeof row.instId !== "string") continue;
+    const indexPrice = numericValue(row.idxPx);
+    if (indexPrice !== null && indexPrice > 0) indexByPair.set(row.instId, indexPrice);
+  }
+
+  const contracts = tickerRows.flatMap((ticker): DerivativesContract[] => {
+    const symbol = parseSwapSymbol(ticker.instId);
+    if (!symbol) return [];
+    const funding = fundingByInstrument.get(ticker.instId);
+    const cached = previous.find((item) => item.symbol === symbol);
+    const pair = ticker.instId.replace(/-SWAP$/, "");
+    const markPrice = markByInstrument.get(ticker.instId);
+    const indexPrice = indexByPair.get(pair);
+    const basisPercent = markPrice !== undefined && indexPrice !== undefined
+      ? ((markPrice / indexPrice) - 1) * 100
+      : cached?.basisPercent ?? null;
+    return [{
+      symbol,
+      fundingRate: funding && funding.rate !== null
+        ? funding.rate * 100
+        : cached?.fundingRate ?? null,
+      openInterest: interestByInstrument.get(ticker.instId) ?? cached?.openInterest ?? null,
+      nextFundingTime: funding?.nextTime ?? cached?.nextFundingTime ?? null,
+      volume24hUsd: ticker.volume24hUsd,
+      lastPriceUsd: ticker.last,
+      basisPercent,
+    }];
+  });
   return {
-    contract: { symbol, fundingRate, openInterest, nextFundingTime },
-    live: fundingLive || interestLive,
+    contracts,
+    live: tickerRows.length > 0 || openInterestRows.length > 0 || fundingByInstrument.size > 0,
     errors,
   };
 }
@@ -169,6 +244,9 @@ function mergeContract(
     fundingRate: current.fundingRate ?? previous.fundingRate,
     openInterest: current.openInterest ?? previous.openInterest,
     nextFundingTime: current.nextFundingTime ?? previous.nextFundingTime,
+    volume24hUsd: current.volume24hUsd ?? previous.volume24hUsd,
+    lastPriceUsd: current.lastPriceUsd ?? previous.lastPriceUsd,
+    basisPercent: current.basisPercent ?? previous.basisPercent,
   };
 }
 
@@ -180,13 +258,11 @@ export async function GET() {
     });
   }
 
+  const previous = cached?.data;
   const [globalResult, moversResult, contractsResult] = await Promise.allSettled([
     loadGlobalMetrics(),
     loadTopMovers(),
-    Promise.all([
-      loadContract("BTCUSDT"),
-      loadContract("ETHUSDT"),
-    ]),
+    loadPerpetualContracts(previous?.contracts),
   ]);
   const errors: string[] = [];
   if (globalResult.status === "rejected") {
@@ -205,15 +281,14 @@ export async function GET() {
       : "OKX swaps data is unavailable.");
   }
 
-  const liveContracts = contractsResult.status === "fulfilled"
+  const contractSnapshot = contractsResult.status === "fulfilled"
     ? contractsResult.value
-    : [];
-  for (const result of liveContracts) errors.push(...result.errors);
+    : { contracts: previous?.contracts ?? [], live: false, errors: [] };
+  errors.push(...contractSnapshot.errors);
   const hasLiveData =
     globalResult.status === "fulfilled" ||
     moversResult.status === "fulfilled" ||
-    liveContracts.some((result) => result.live);
-  const previous = cached?.data;
+    contractSnapshot.live;
 
   if (!hasLiveData && previous) {
     return NextResponse.json({
@@ -226,19 +301,14 @@ export async function GET() {
   }
 
   const previousContracts = previous?.contracts ?? [];
-  const currentContracts = liveContracts.length > 0
-    ? liveContracts.map((result) =>
+  const currentContracts = contractSnapshot.contracts.length > 0
+    ? contractSnapshot.contracts.map((contract) =>
         mergeContract(
-          result.contract,
-          previousContracts.find((contract) => contract.symbol === result.contract.symbol),
+          contract,
+          previousContracts.find((previousContract) => previousContract.symbol === contract.symbol),
         ),
       )
-    : previousContracts.length > 0
-      ? previousContracts
-      : [
-          { symbol: "BTCUSDT" as const, fundingRate: null, openInterest: null, nextFundingTime: null },
-          { symbol: "ETHUSDT" as const, fundingRate: null, openInterest: null, nextFundingTime: null },
-        ];
+    : previousContracts;
 
   const result: DerivativesResponse = {
     globalMarketCapUsd: globalResult.status === "fulfilled"
@@ -254,7 +324,7 @@ export async function GET() {
     losers: moversResult.status === "fulfilled"
       ? moversResult.value.losers
       : previous?.losers ?? [],
-    source: "COINGECKO GLOBAL / MARKETS + OKX SWAPS",
+    source: "COINGECKO GLOBAL / MARKETS + OKX USDT PERPETUAL SWAPS",
     live: hasLiveData,
     notice: errors.length > 0 ? errors.join(" ") : undefined,
     updatedAt: new Date().toISOString(),

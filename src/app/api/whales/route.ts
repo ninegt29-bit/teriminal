@@ -16,6 +16,8 @@ type RawTransaction = {
   txid: string;
   satoshis: number;
   timestamp: number;
+  inputAddresses: string[];
+  outputAddresses: string[];
 };
 
 type WalletDefinition = {
@@ -34,6 +36,7 @@ type CachedSnapshot = {
 type BlockchainTransaction = {
   hash?: unknown;
   time?: unknown;
+  inputs?: unknown;
   out?: unknown;
 };
 
@@ -59,6 +62,11 @@ const wallets: WalletDefinition[] = [
     address: "bc1qa5wkgaew2dkv56kfvj49j0av5nml45x9ek9hz6",
   },
 ];
+
+const knownExchangeAddresses = new Set([
+  "34xp4vRoCGJym3xR7yCVPFHoCNxv4Twseo",
+  "bc1qgdjqv0av3q56jvd82tkdjpy7gdp9ut8tlqmgrpmv24sq90ecnvqqjwvw97",
+]);
 
 const cacheRoot = globalThis as typeof globalThis & {
   __aetherWhaleSnapshot?: CachedSnapshot;
@@ -88,19 +96,51 @@ function transactionTier(usdValue: number): WhaleTransaction["sizeTier"] {
   return "WHALE";
 }
 
+function stringAddresses(values: unknown, select: (entry: Record<string, unknown>) => unknown): string[] {
+  if (!Array.isArray(values)) return [];
+  return values.flatMap((entry): string[] => {
+    if (!isRecord(entry)) return [];
+    const address = select(entry);
+    return typeof address === "string" && address.length > 0 ? [address] : [];
+  });
+}
+
+function transactionFlow(transaction: RawTransaction): WhaleTransaction["flowType"] {
+  const spendsFromExchange = (transaction.inputAddresses ?? []).some((address) =>
+    knownExchangeAddresses.has(address),
+  );
+  const paysToExchange = (transaction.outputAddresses ?? []).some((address) =>
+    knownExchangeAddresses.has(address),
+  );
+  if (paysToExchange && !spendsFromExchange) return "EXCHANGE INFLOW";
+  if (spendsFromExchange && !paysToExchange) return "COLD OUTFLOW";
+  return "WHALE TRANSFER";
+}
+
 function toWhaleTransaction(
   transaction: RawTransaction,
   btcUsd: number,
 ): WhaleTransaction | null {
   const usdValue = (transaction.satoshis / SATOSHIS_PER_BTC) * btcUsd;
   if (usdValue <= MIN_WHALE_USD) return null;
+  const flowType = transactionFlow(transaction);
   return {
     txid: transaction.txid,
     hash: abbreviateHash(transaction.txid),
     asset: "BTC",
     amountBtc: transaction.satoshis / SATOSHIS_PER_BTC,
     usdValue,
-    flowType: "WHALE TRANSFER",
+    flowType,
+    flowDirection: flowType === "EXCHANGE INFLOW"
+      ? "INBOUND"
+      : flowType === "COLD OUTFLOW"
+        ? "OUTBOUND"
+        : "PEER_TO_PEER",
+    assetLabel: flowType === "EXCHANGE INFLOW"
+      ? "EXCHANGE INFLOW // BTC"
+      : flowType === "COLD OUTFLOW"
+        ? "COLD OUTFLOW // BTC"
+        : "WHALE TRANSFER // BTC",
     timestamp: transaction.timestamp,
     sizeTier: transactionTier(usdValue),
   };
@@ -142,10 +182,16 @@ async function loadBlockchainTransactions(): Promise<RawTransaction[]> {
       return sum + (positiveNumber(output.value) ?? 0);
     }, 0);
     if (satoshis <= 0) return [];
+    const outputAddresses = stringAddresses(transaction.out, (output) => output.addr);
+    const inputAddresses = stringAddresses(transaction.inputs, (input) =>
+      isRecord(input.prev_out) ? input.prev_out.addr : null,
+    );
     return [{
       txid: transaction.hash,
       satoshis,
       timestamp: positiveNumber(transaction.time) ?? now,
+      inputAddresses,
+      outputAddresses,
     }];
   });
 }
@@ -164,7 +210,13 @@ async function loadMempoolTransactions(): Promise<RawTransaction[]> {
     }
     const satoshis = positiveNumber(transaction.value);
     if (satoshis === null) return [];
-    return [{ txid: transaction.txid, satoshis, timestamp: now }];
+    return [{
+      txid: transaction.txid,
+      satoshis,
+      timestamp: now,
+      inputAddresses: [],
+      outputAddresses: [],
+    }];
   });
 }
 
