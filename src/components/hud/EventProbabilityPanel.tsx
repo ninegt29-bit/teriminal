@@ -102,7 +102,7 @@ export default function EventProbabilityPanel() {
             </div>
           </div>
           <p className="mt-2 font-mono text-[7px] leading-relaxed text-slate-500">
-            N={result.sampleSize} // SKEW {result.skewness.toFixed(3)} // EXCESS KURTOSIS {result.excessKurtosis.toFixed(3)} // t DF {result.degreesOfFreedom?.toFixed(2) ?? "NORMAL LIMIT"}
+            N={result.sampleSize} | SKEW {result.skewness.toFixed(3)} | EXCESS KURTOSIS {result.excessKurtosis.toFixed(3)} | t DF {result.degreesOfFreedom?.toFixed(2) ?? "NORMAL LIMIT"}
           </p>
         </div>
       )}

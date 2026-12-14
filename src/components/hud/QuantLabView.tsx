@@ -193,7 +193,7 @@ export default function QuantLabView() {
           <section aria-label="Portfolio analysis results" className="mt-4 border border-[#1F1F1F] bg-[#050505] p-3">
             <div className="flex flex-wrap justify-between gap-2 border-b border-[#1F1F1F] pb-2 font-mono text-[8px] text-slate-500">
               <span>{result.symbols.join(" / ")}</span>
-              <span>{result.dateRange.start} — {result.dateRange.end} // {result.sampleDays} SHARED SESSIONS</span>
+              <span>{result.dateRange.start} — {result.dateRange.end} | {result.sampleDays} SHARED SESSIONS</span>
             </div>
             {result.horizonExceedsSample && (
               <p className="mt-2 font-mono text-[8px] text-amber-200">HORIZON EXCEEDS THE OBSERVED HISTORY.</p>

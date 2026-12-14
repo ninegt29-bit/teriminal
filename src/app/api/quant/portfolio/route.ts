@@ -5,6 +5,7 @@ import {
   runPortfolioAnalysis,
   toHorizonYears,
 } from "@/lib/quantEngine";
+import type { HorizonSpec } from "@/lib/quantEngine";
 import type { PortfolioApiRequest } from "@/lib/quantTypes";
 import { fetchYahooDailyPrices } from "@/lib/yahooDailyPrices";
 
@@ -52,7 +53,10 @@ function parseRequest(value: unknown): PortfolioApiRequest {
     (horizonUnit !== "MONTHS" && horizonUnit !== "YEARS")) {
     throw new TypeError("Horizon must include a finite value and MONTHS or YEARS unit.");
   }
-  const horizon = { value: horizonValue, unit: horizonUnit };
+  const horizon: HorizonSpec = {
+    value: horizonValue,
+    unit: horizonUnit,
+  };
   toHorizonYears(horizon);
   if (typeof riskFreeRateAnnual !== "number" || !Number.isFinite(riskFreeRateAnnual)) {
     throw new TypeError("riskFreeRateAnnual must be a finite number.");
