@@ -13,6 +13,8 @@ import MaritimeDrawer from "@/components/hud/MaritimeDrawer";
 import MarketsPanel from "@/components/hud/MarketsPanel";
 import MarketsMacroView from "@/components/hud/MarketsMacroView";
 import MacroCatalystStrip from "@/components/hud/MacroCatalystStrip";
+import QuantLabView from "@/components/hud/QuantLabView";
+import QuantumReadinessView from "@/components/hud/QuantumReadinessView";
 import TelemetryBar from "@/components/hud/TelemetryBar";
 import WhaleTrackerView from "@/components/hud/WhaleTrackerView";
 import MapViewport from "@/components/map/MapViewport";
@@ -821,6 +823,8 @@ export default function Home() {
       )}
       {activeTab === "ECONOMIC CALENDAR" && <EconomicCalendarView />}
       {activeTab === "CRYPTO DERIVATIVES" && <CryptoDerivativesView />}
+      {activeTab === "QUANT LAB" && <QuantLabView />}
+      {activeTab === "QUANTUM READINESS" && <QuantumReadinessView />}
       {activeTab === "MARITIME INTEL" && selectedChokepoint && (
         <section className="absolute inset-x-4 bottom-[50px] top-[84px] z-10 min-h-0 md:inset-x-auto md:right-5 md:w-[390px]">
           <MaritimeDrawer

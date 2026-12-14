@@ -7,6 +7,7 @@ import type {
   PredictionMarket,
 } from "@/types/intelligence";
 import { formatPrice, Sparkline } from "@/components/hud/MarketsPanel";
+import EventProbabilityPanel from "@/components/hud/EventProbabilityPanel";
 
 type Props = {
   quotes: MarketQuote[];
@@ -272,6 +273,8 @@ export default function MarketsMacroView({
               )}
             </section>
           </div>
+
+          <EventProbabilityPanel />
 
           <div className="space-y-4">
             {marketGroups.map((group) => (

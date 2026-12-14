@@ -17,7 +17,9 @@ export type DashboardTab =
   | "WHALE TRACKER"
   | "NEWS TERMINAL"
   | "ECONOMIC CALENDAR"
-  | "CRYPTO DERIVATIVES";
+  | "CRYPTO DERIVATIVES"
+  | "QUANT LAB"
+  | "QUANTUM READINESS";
 
 const tabs: DashboardTab[] = [
   "GLOBE RADAR",
@@ -27,6 +29,8 @@ const tabs: DashboardTab[] = [
   "NEWS TERMINAL",
   "ECONOMIC CALENDAR",
   "CRYPTO DERIVATIVES",
+  "QUANT LAB",
+  "QUANTUM READINESS",
 ];
 
 type Props = {
